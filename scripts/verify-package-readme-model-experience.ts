@@ -82,6 +82,7 @@ const SENTENCE_MODEL_EXPERIENCE: Readonly<Record<string, SentenceContract>> = {
   'packages/experimental/liveshare': { kind: 'indirect', reason: 'The host drives viewer prompts into the shared Session, so model requests follow the viewer input the host forwards.' },
   'packages/experimental/plugin-market-bundle': { kind: 'indirect', reason: 'Mounts the pluginMarket service, which lets the Creator preset register the plugin_market tool documented in packages/boot/plugin-market.' },
   'packages/mcp/mcp-json-discovery': { kind: 'indirect', reason: 'Mounts the MCP client bridge per discovered server; the bridge owns every model-visible tool definition and instruction section.' },
+  'packages/interaction/approval-memory': { kind: 'indirect', reason: 'A remembered ask resolves through the approval seam as an ordinary allowed-once outcome with an unchanged audit pair.' },
   'packages/client/ui-action-cards': { kind: 'indirect', reason: 'Card actions go to the Host card service, which owns the logged tool, decisions and status notice.' },
   'packages/client/ui-creation-recommendations': { kind: 'indirect', reason: 'The page card body starts a Creator through the Host page kind; the Host owns its logged task.' },
   'packages/experimental/client-ui-connectors': { kind: 'indirect', reason: 'The tab installs connector bundles through the Plugins page and saves custom MCP servers; each installed connector and the MCP manager own their model-facing contributions.' },

@@ -782,7 +782,6 @@ describe('ApprovalPanel remember wiring', () => {
     const base = {
       requestKey: 'rk', title: 'title', canAnswer: () => true,
       onAllow: () => Promise.resolve(), onReject: () => Promise.resolve(), t,
-      renderSlot: () => null, useDocumentPortal: () => Portal,
     } as unknown as Parameters<typeof ApprovalCard>[0]
     const { rerender } = render(<ApprovalCard {...base} />)
     expect(screen.queryByRole('button', { name: 'allowAlways' })).toBeNull()
