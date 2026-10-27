@@ -9,7 +9,7 @@ English | [中文](README.zh.md)
 
 ## Summary
 
-Agents can discover and load skills during a session. For every Agent in the scope where the `skill` tool is registered, model-invocable skills or incomplete discovery produce a durable catalog before the first request, listing capped descriptions and — when a skill declares one — capped `use when:` routing hints. The tool loads full instructions; users can invoke user-invocable skills with `/name`. Entry, model-invocability, and completeness changes append a replacement catalog. Incomplete discovery publishes confirmed skills with a warning, including when none are confirmed. Configure `catalogDescriptionMaxLength` and `catalogWhenToUseMaxLength` to cap each rendered line, and `excludedSkills` to omit exact skill names.
+Agents can discover and load skills during a session. For every Agent in the scope where the `skill` tool is registered, model-invocable skills or incomplete discovery produce a durable catalog before the first request, listing capped descriptions and — when a skill declares one — capped `use when:` routing hints. The tool loads full instructions; users can invoke a user-invocable skill with `/name`, which injects the same instructions into that step, and a natural-language claim that matches a skill's trigger text receives a short reminder naming the match. Entry, model-invocability, and completeness changes append a replacement catalog. Incomplete discovery publishes confirmed skills with a warning, including when none are confirmed. Configure `catalogDescriptionMaxLength` and `catalogWhenToUseMaxLength` to cap each rendered line, `triggerInjection` and `triggerInjectionMax` to shape the reminder, and `excludedSkills` to omit exact skill names.
 
 ## Table of Contents
 
@@ -35,7 +35,7 @@ Use it when agents should discover and load skills during a session. Skip it whe
 
 ### Mount and configure
 
-Load the plugin together with the skill registry and at least one provider. The only configuration caps the normalized description and when-to-use lengths rendered in the catalog.
+Load the plugin together with the skill registry and at least one provider. Configuration caps the normalized description and when-to-use lengths rendered in the catalog and shapes the deterministic trigger reminder.
 
 ```yaml
 - name: '@deepseek-ai/dsh-skill'
@@ -47,6 +47,8 @@ Load the plugin together with the skill registry and at least one provider. The 
 |---|---|---|
 | `catalogDescriptionMaxLength` | `1000` | Maximum normalized description length rendered in the session catalog; minimum 3 |
 | `catalogWhenToUseMaxLength` | `500` | Maximum normalized when-to-use length rendered in the session catalog; minimum 3 |
+| `triggerInjection` | `true` | Match natural-language claims against skill trigger texts and name the matches in a reminder |
+| `triggerInjectionMax` | `3` | How many matched skills one trigger reminder may name; minimum 1 |
 | `excludedSkills` | `[]` | Exact skill names this tool omits from the session catalog, named loads and user `/name` invocations |
 
 The generated [configuration catalog](../../../docs/config-catalog.md#deepseek-aidsh-tool-skill) is the exhaustive source for every accepted field.
@@ -56,6 +58,7 @@ The generated [configuration catalog](../../../docs/config-catalog.md#deepseek-a
 - **A session catalog.** For every Agent in the scope where the `skill` tool is registered, when either model-invocable skills exist or discovery is incomplete, the agent receives a durable user-role message before its first request, listing each confirmed skill's name, a capped description, and — when the skill declares one — its capped `use when:` routing hint; a non-empty catalog tells the model to load a skill with the tool before acting on it, and never to infer instructions from the summary alone.
 - **A loader tool.** The model calls `skill` with the exact skill name and receives the full instruction body plus resource guidance in a canonical `<skill_content>` block; the result is retained as ordinary tool history.
 - **Explicit user invocation.** A `/name` token in direct user input that names a user-invocable skill injects that skill's instructions into the step, without the model having to load it.
+- **Deterministic trigger reminders.** A natural-language claim that matches a skill's trigger text appends a short reminder naming the matched skills (at most `triggerInjectionMax`, in catalog order) and instructing the model to load them with the `skill` tool before improvising; bodies are never injected by the match itself. A skill matches when the claim contains, case-insensitively, one of its quoted trigger phrases (a quoted run of three or more characters in the description or `whenToUse` — quoting is an explicit trigger declaration), or one of its word tokens of at least four characters that is neither conversation filler (a fixed stopword table) nor shared by more than two candidate skills' trigger texts, so a word common across the catalog is noise and a rare word is a trigger. Skills already injected by a `/name` gesture in the same step are not named again, and an identical reminder (same matched names and prompt text) already visible in the session is never repeated; a new prompt produces a fresh reminder.
 - **Live catalog updates.** Later membership, description, model-invocability, or completeness changes append a replacement catalog; removing every skill appends an empty catalog that retires older names.
 
 ### Observable success and failures
