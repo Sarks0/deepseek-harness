@@ -26,7 +26,8 @@ import {
 export const name = 'tool-skill'
 export const inject = ['agents', 'tools', 'skills', 'workingDirectory']
 
-const DEFAULT_CATALOG_DESCRIPTION_MAX_LENGTH = 500
+const DEFAULT_CATALOG_DESCRIPTION_MAX_LENGTH = 1000
+const DEFAULT_CATALOG_WHEN_TO_USE_MAX_LENGTH = 500
 /**
  * Durable provider and item records for one published session skill catalog. The catalog is a
  * `catalog`-form context, so it records the entries it published beside the
@@ -41,7 +42,11 @@ export interface SkillCatalogSource {
   /** Some discovery failed; entries contain only skills found in this observation. Absence means complete. */
   readonly incomplete?: true
   /** Exactly the entries this message published, in catalog order. */
-  readonly entries: readonly { readonly name: string; readonly description: string }[]
+  readonly entries: readonly {
+    readonly name: string
+    readonly description: string
+    readonly whenToUse?: string
+  }[]
 }
 
 declare module '@deepseek-ai/dsh-llm' {
@@ -54,10 +59,14 @@ declare module '@deepseek-ai/dsh-llm' {
 function catalogSourceEntries(
   skills: SkillSummary[],
   descriptionMaxLength: number,
+  whenToUseMaxLength: number,
 ): SkillCatalogSource['entries'] {
   return skills.map(skill => ({
     name: skill.name,
     description: catalogDescription(skill.description, descriptionMaxLength),
+    ...skill.whenToUse !== undefined ? {
+      whenToUse: catalogDescription(skill.whenToUse, whenToUseMaxLength),
+    } : {},
   }))
 }
 
@@ -65,6 +74,8 @@ function catalogSourceEntries(
 export interface Config {
   /** Maximum normalized description length rendered in the session catalog; minimum 3. */
   catalogDescriptionMaxLength?: number
+  /** Maximum normalized when-to-use length rendered in the session catalog; minimum 3. */
+  catalogWhenToUseMaxLength?: number
   /** Exact skill names omitted from this tool's catalog, named loads and user invocations. */
   excludedSkills?: string[]
 }
@@ -72,6 +83,7 @@ export interface Config {
 /** Validate and default the model-facing skill catalog configuration. */
 export const Config: z<Config> = z.object({
   catalogDescriptionMaxLength: z.number().default(DEFAULT_CATALOG_DESCRIPTION_MAX_LENGTH),
+  catalogWhenToUseMaxLength: z.number().default(DEFAULT_CATALOG_WHEN_TO_USE_MAX_LENGTH),
   excludedSkills: z.array(z.string()).default([]),
 })
 
@@ -84,6 +96,8 @@ export const Config: z<Config> = z.object({
 export function apply(ctx: Context, config: Config = {}): void {
   const catalogDescriptionMaxLength = config.catalogDescriptionMaxLength ?? DEFAULT_CATALOG_DESCRIPTION_MAX_LENGTH
   assertPositiveInteger('catalogDescriptionMaxLength', catalogDescriptionMaxLength, 3)
+  const catalogWhenToUseMaxLength = config.catalogWhenToUseMaxLength ?? DEFAULT_CATALOG_WHEN_TO_USE_MAX_LENGTH
+  assertPositiveInteger('catalogWhenToUseMaxLength', catalogWhenToUseMaxLength, 3)
 
   const excludedSkills = new Set(config.excludedSkills)
   for (const name of excludedSkills) {
@@ -229,7 +243,7 @@ export function apply(ctx: Context, config: Config = {}): void {
     const snapshot = await ctx.skills.snapshot({ cwd: await ctx.workingDirectory.ensure(agent, signal), signal, scope: agent })
     signal.throwIfAborted()
     const skills = snapshot.skills.filter(skill => isModelInvocable(skill) && !excludedSkills.has(skill.name))
-    const entries = catalogSourceEntries(skills, catalogDescriptionMaxLength)
+    const entries = catalogSourceEntries(skills, catalogDescriptionMaxLength, catalogWhenToUseMaxLength)
     const incomplete = !snapshot.complete
     const digest = digestCatalogEntries(entries, incomplete)
     const history = catalogHistory(agent)
@@ -339,7 +353,12 @@ function incompleteCatalogNotice(): string {
  * no escapable character.
  */
 function renderCatalogEntries(entries: SkillCatalogSource['entries']): string[] {
-  return entries.map(entry => `- \`${entry.name}\`: ${escapeText(entry.description)}`)
+  return entries.map((entry) => {
+    const guidance = entry.whenToUse === undefined
+      ? ''
+      : ` — use when: ${escapeText(entry.whenToUse)}`
+    return `- \`${entry.name}\`: ${escapeText(entry.description)}${guidance}`
+  })
 }
 
 /**
@@ -349,7 +368,11 @@ function renderCatalogEntries(entries: SkillCatalogSource['entries']): string[] 
 function digestCatalogEntries(entries: SkillCatalogSource['entries'], incomplete = false): string {
   // JSON per entry rather than a separator character: every separator is itself
   // a legal description character, so only quoting makes the boundary exact.
-  const canonical = entries.map(entry => JSON.stringify([entry.name, entry.description])).join('\n')
+  // `whenToUse` rides in the same tuple, so a changed routing hint republishes
+  // the catalog exactly like a changed description.
+  const canonical = entries
+    .map(entry => JSON.stringify([entry.name, entry.description, entry.whenToUse ?? null]))
+    .join('\n')
   return createHash('sha256')
     .update(incomplete ? 'incomplete\n' : '')
     .update(canonical)
@@ -370,12 +393,19 @@ function digestCatalogEntries(entries: SkillCatalogSource['entries'], incomplete
 function readCatalogEntries(source: unknown): SkillCatalogSource['entries'] | undefined {
   const entries = (source as { entries?: unknown }).entries
   if (!Array.isArray(entries)) return undefined
-  const readable: { name: string; description: string }[] = []
+  const readable: { name: string; description: string; whenToUse?: string }[] = []
   for (const entry of entries as readonly unknown[]) {
     if (typeof entry !== 'object' || entry === null) return undefined
-    const { name, description } = entry as { name?: unknown; description?: unknown }
+    const { name, description, whenToUse } = entry as {
+      name?: unknown
+      description?: unknown
+      whenToUse?: unknown
+    }
     if (typeof name !== 'string' || name === '' || typeof description !== 'string') return undefined
-    readable.push({ name, description })
+    // A record written before routing hints joined the catalog carries no
+    // `whenToUse`; anything else here must be a string.
+    if (whenToUse !== undefined && typeof whenToUse !== 'string') return undefined
+    readable.push(whenToUse === undefined ? { name, description } : { name, description, whenToUse })
   }
   return readable
 }
