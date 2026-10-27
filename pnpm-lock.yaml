@@ -19225,6 +19225,9 @@ importers:
       chokidar:
         specifier: 5.0.0
         version: 5.0.0
+      picomatch:
+        specifier: ^4.0.7
+        version: 4.0.7
       yaml:
         specifier: ^2.4.2
         version: 2.9.0
@@ -19244,6 +19247,9 @@ importers:
       '@deepseek-ai/dsh-skill':
         specifier: workspace:*
         version: link:../skill
+      '@types/picomatch':
+        specifier: ^4.0.3
+        version: 4.0.3
 
   packages/skill/skill-office:
     dependencies:
