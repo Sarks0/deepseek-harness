@@ -683,6 +683,7 @@
     { "path": "./packages/mcp/mcp-client" },
     { "path": "./packages/mcp/mcp-manager" },
     { "path": "./packages/mcp/mcp-account" },
+    { "path": "./packages/mcp/mcp-json-discovery" },
     { "path": "./packages/mcp/mcp-resources" },
     { "path": "./packages/connector/linear" },
     { "path": "./packages/connector/notion" },
