@@ -26,6 +26,9 @@
     },
     {
       "path": "../fs"
+    },
+    {
+      "path": "../../util/launch-environment"
     }
   ]
 }

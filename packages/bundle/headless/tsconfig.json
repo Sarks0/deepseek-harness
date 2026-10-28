@@ -52,6 +52,9 @@
     },
     {
       "path": "../../interaction/user-approval"
+    },
+    {
+      "path": "../../util/launch-environment"
     }
   ]
 }

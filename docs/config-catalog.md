@@ -2112,7 +2112,7 @@ export interface Config {
 ```ts config-catalog
 /** Configuration for the local filesystem backend. */
 export interface Config {
-  /** Base directory for relative paths. Defaults to `process.cwd()`. */
+  /** Base directory for relative paths. Defaults to the launch directory (`INIT_CWD ?? process.cwd()`). */
   cwd?: string
   /**
    * Exclusive UTF-8 byte limit on each overwrite-diff side, capped by the
@@ -3359,7 +3359,7 @@ export interface McpManagedServerEntry {
 
 ## `@deepseek-ai/dsh-mcp-json-discovery`
 
-- `source`: [`packages/mcp/mcp-json-discovery/src/index.ts:31`](../packages/mcp/mcp-json-discovery/src/index.ts)
+- `source`: [`packages/mcp/mcp-json-discovery/src/index.ts:32`](../packages/mcp/mcp-json-discovery/src/index.ts)
 
 ```ts config-catalog
 /** Discovery configuration. */
@@ -3368,8 +3368,9 @@ export interface Config {
   enabled?: boolean
   /**
    * Path of the discovery document. Relative paths resolve against the
-   * harness launch directory (the deployment workspace), the same root the
-   * base bundle's sandbox policy uses.
+   * harness launch directory (the deployment workspace — the caller's
+   * directory for package-manager launches, `INIT_CWD ?? process.cwd()`),
+   * the same root the base bundle's sandbox policy uses.
    */
   path?: string
   /** Picomatch patterns naming servers to leave unregistered; empty keeps all. */

@@ -26,6 +26,7 @@ import { isAbsolute } from 'node:path'
 import { Context, Service } from '@deepseek-ai/cordis'
 import { z as zod } from 'zod'
 import z from '@deepseek-ai/schemastery'
+import { launchCwd } from '@deepseek-ai/dsh-launch-environment'
 import type {} from '@deepseek-ai/dsh-agent'
 import { SandboxInvalidRootError } from '@deepseek-ai/dsh-sandbox'
 import type { SandboxExecutionPolicy, SandboxMode } from '@deepseek-ai/dsh-sandbox'
@@ -98,8 +99,9 @@ export interface Config {
   mode?: SandboxMode
   /**
    * Absolute fallback root for agentless calls and, without the working-directory
-   * service, sessions without a header directory (default: `process.cwd()`).
-   * Normal agent calls use their session's working directory instead.
+   * service, sessions without a header directory (default: the launch directory,
+   * `INIT_CWD ?? process.cwd()`). Normal agent calls use their session's working
+   * directory instead.
    */
   workspaceRoot?: string
   /**
@@ -160,10 +162,10 @@ export class SandboxPolicyService extends Service {
     super(ctx, 'sandboxPolicy')
     // schemastery (static Config) already filled `mode`; the cast records that
     // runtime fact. `workspaceRoot` has NO schema default, so its fallback to
-    // the process cwd is real branching, resolved absolute either way.
+    // the launch cwd is real branching, resolved absolute either way.
     this.defaultMode = config.mode as SandboxMode
     // Execution-world spelling is preserved; enforcing providers resolve filesystem identity on their host.
-    const workspaceRoot = config.workspaceRoot ?? process.cwd()
+    const workspaceRoot = config.workspaceRoot ?? launchCwd()
     if (!isExecutionWorldPath(workspaceRoot)) {
       throw new Error('sandbox-policy: workspace root must be an absolute execution-world path without NUL bytes')
     }
