@@ -212,6 +212,10 @@ describe('mcp-json-discovery apply', () => {
         cwd: '',
         toolCallTimeoutMs: 60_000,
         failOnStartupError: false,
+        closeTimeoutMs: 5_000,
+        expandTemplates: false,
+        toolLoading: 'eager',
+        catalogDescriptionMaxLength: 160,
       },
       {
         serverName: 'remote',
@@ -220,6 +224,10 @@ describe('mcp-json-discovery apply', () => {
         headers: { Authorization: 'Bearer secret-token' },
         toolCallTimeoutMs: 60_000,
         failOnStartupError: false,
+        closeTimeoutMs: 5_000,
+        expandTemplates: false,
+        toolLoading: 'eager',
+        catalogDescriptionMaxLength: 160,
       },
     ])
   })

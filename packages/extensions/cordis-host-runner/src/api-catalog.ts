@@ -428,6 +428,43 @@ export const SERVICE_API: readonly ServiceApiEntry[] = [
     ],
   },
   {
+    key: 'approvalMemory',
+    summary: 'The remembered-grant service: prepend answerer, grant-store owner, and the `remember` / `list` / `revoke` Remote surface plus the `/approvals` command.',
+    description: 'The remembered-grant service: prepend answerer, grant-store owner, and the `remember` / `list` / `revoke` Remote surface plus the `/approvals` command. The domain opens asynchronously in the constructor; every store access awaits that open, and the answerer delegates until it resolves.',
+    methods: [
+      {
+        signature: '@Remote(\'remember\') async remember(callId: string, choiceId: string): Promise<GrantRecord>',
+        description: 'Record one grant for a still-pending ask. Validates the live stash for the call, computes the scope from the validated choice, refuses scopes beneath the deny prefixes, and writes durably before resolving.',
+        parameters: [{ name: 'callId', description: 'the tool call of the still-pending ask.' }, { name: 'choiceId', description: 'the remember choice the user picked.' }],
+        returns: 'the recorded grant.',
+      },
+      {
+        signature: '@Remote(\'choices\') choices(callId: string): RememberChoice[]',
+        description: 'The remember choices a still-pending ask offers, so a client can label its "Always allow" button from the same computation `remember` validates.',
+        parameters: [{ name: 'callId', description: 'the tool call of the pending ask.' }],
+        returns: 'the presentable choices; empty for an absent or settled ask.',
+      },
+      {
+        signature: '@Remote(\'list\') async list(): Promise<GrantRecord[]>',
+        description: 'List every remembered grant.',
+        parameters: [],
+        returns: 'all grant records, in key order.',
+      },
+      {
+        signature: '@Remote(\'revoke\') async revoke(keyPrefix: string): Promise<number>',
+        description: 'Revoke every grant whose key starts with the prefix.',
+        parameters: [{ name: 'keyPrefix', description: 'store-key prefix; the full key from `list` is exact.' }],
+        returns: 'how many grants were removed.',
+      },
+      {
+        signature: 'async clear(): Promise<number>',
+        description: 'Revoke every remembered grant.',
+        parameters: [],
+        returns: 'how many grants were removed.',
+      },
+    ],
+  },
+  {
     key: 'attachments',
     summary: 'Immutable binary attachment service.',
     description: 'Immutable binary attachment service. Implementations validate bytes before publishing a reference.',
@@ -2633,6 +2670,12 @@ export const SERVICE_API: readonly ServiceApiEntry[] = [
         description: 'Request cancellation, then mark the job stopping. A producer throw propagates without changing job state. A supplied reason is merged into terminal `detail` when the job settles `killed`. Throws for an unknown or foreign job.',
         parameters: [{ name: 'id', description: 'job to cancel.' }, { name: 'caller', description: 'killing session checked against the owner.' }, { name: 'reason', description: 'cancellation reason forwarded verbatim to the producer.' }],
         returns: '`requested` for live work, otherwise `already-finished`.',
+      },
+      {
+        signature: 'abstract write(id: JobId, text: string, options?: { close?: boolean }, caller?: SessionId): number',
+        description: 'Write UTF-8 text to a live job\'s stdin. Throws for an unknown or foreign job, a job that already settled, or a producer that started no stdin; a producer-side write failure propagates.',
+        parameters: [{ name: 'id', description: 'job to write to.' }, { name: 'text', description: 'the bytes to write, exactly as given.' }, { name: 'options', description: '`close` ends the stream after this write.' }, { name: 'caller', description: 'writing session checked against the owner.' }],
+        returns: 'the number of UTF-8 bytes written.',
       },
       {
         signature: 'abstract wait(id: JobId, timeoutMs: number, caller?: SessionId, signal?: AbortSignal): Promise<JobView>',
@@ -7089,12 +7132,16 @@ export const TYPE_API: readonly TypeApiEntry[] = [
     declaration: 'export type ApprovalPolicy = \'ask\' | \'never\';',
   },
   {
+    name: 'ApprovalRememberSubject',
+    declaration: 'export type ApprovalRememberSubject = Readonly<{\n    kind: \'sandbox-escalation\';\n    from: SandboxMode;\n    to: SandboxMode;\n    command?: string;\n    paths?: readonly string[];\n}>;',
+  },
+  {
     name: 'ApprovalRequest',
     declaration: 'export interface ApprovalRequest extends ApprovalRequestEvent {\n    readonly agent: Agent;\n    readonly toolName: string;\n    readonly callId?: ToolCallId;\n    readonly reason?: string;\n    readonly signal?: AbortSignal;\n}',
   },
   {
     name: 'ApprovalRequestEvent',
-    declaration: 'export interface ApprovalRequestEvent {\n    readonly agent: Agent;\n    readonly toolName: string;\n    readonly callId?: ToolCallId;\n    readonly reason?: string;\n    readonly displayReason?: {\n        readonly en: string;\n        readonly [locale: string]: string;\n    };\n    readonly signal?: AbortSignal;\n}',
+    declaration: 'export interface ApprovalRequestEvent {\n    readonly agent: Agent;\n    readonly toolName: string;\n    readonly callId?: ToolCallId;\n    readonly reason?: string;\n    readonly displayReason?: {\n        readonly en: string;\n        readonly [locale: string]: string;\n    };\n    readonly signal?: AbortSignal;\n    readonly subject?: ApprovalRememberSubject;\n}',
   },
   {
     name: 'ArchiveSessionOptions',
@@ -8733,10 +8780,6 @@ export const TYPE_API: readonly TypeApiEntry[] = [
     declaration: 'export interface GoalView extends GoalSnapshot {\n    readonly roundsStarted: number;\n    readonly createdAt: number;\n    readonly updatedAt: number;\n    readonly activation: GoalActivation;\n}',
   },
   {
-    name: 'GrantRecord',
-    declaration: 'export interface GrantRecord {\n    readonly kind: \'grant\';\n    readonly payload: unknown;\n}',
-  },
-  {
     name: 'HarnessError',
     declaration: 'export class HarnessError extends Error {\n    readonly code: string;\n    constructor(message: string, code: string, options?: ErrorOptions);\n}',
   },
@@ -9122,7 +9165,7 @@ export const TYPE_API: readonly TypeApiEntry[] = [
   },
   {
     name: 'JobHooks',
-    declaration: 'export interface JobHooks {\n    cancel(reason?: string): void;\n    done: Promise<JobOutcome>;\n}',
+    declaration: 'export interface JobHooks {\n    cancel(reason?: string): void;\n    input?(text: string, options?: {\n        close?: boolean;\n    }): number;\n    done: Promise<JobOutcome>;\n}',
   },
   {
     name: 'JobId',
@@ -11558,11 +11601,11 @@ export const TYPE_API: readonly TypeApiEntry[] = [
   },
   {
     name: 'ShellExecRequest',
-    declaration: 'export interface ShellExecRequest {\n    command: string;\n    workdir?: string | undefined;\n    timeoutMs?: number | undefined;\n    onExpiry?: ShellExpiryPolicy | undefined;\n    stdoutMaxBytes?: number | undefined;\n    signal?: AbortSignal | undefined;\n    stdin?: string | undefined;\n    env?: Record<string, string> | undefined;\n    dshEnv?: DshEnvironment | undefined;\n    sandboxPolicy?: SandboxExecutionPolicy | undefined;\n}',
+    declaration: 'export interface ShellExecRequest {\n    command: string;\n    workdir?: string | undefined;\n    timeoutMs?: number | undefined;\n    onExpiry?: ShellExpiryPolicy | undefined;\n    stdoutMaxBytes?: number | undefined;\n    signal?: AbortSignal | undefined;\n    stdin?: string | undefined;\n    liveStdin?: boolean | undefined;\n    env?: Record<string, string> | undefined;\n    dshEnv?: DshEnvironment | undefined;\n    sandboxPolicy?: SandboxExecutionPolicy | undefined;\n}',
   },
   {
     name: 'ShellExecSpec',
-    declaration: 'export interface ShellExecSpec {\n    command: string;\n    workdir: string;\n    timeoutMs: number;\n    onExpiry: ShellExpiryPolicy;\n    stdoutMaxBytes: number;\n    signal?: AbortSignal | undefined;\n    stdin?: string | undefined;\n    env?: Record<string, string> | undefined;\n    dshEnv?: DshEnvironment | undefined;\n    sandboxPolicy: SandboxExecutionPolicy | undefined;\n}',
+    declaration: 'export interface ShellExecSpec {\n    command: string;\n    workdir: string;\n    timeoutMs: number;\n    onExpiry: ShellExpiryPolicy;\n    stdoutMaxBytes: number;\n    signal?: AbortSignal | undefined;\n    stdin?: string | undefined;\n    liveStdin: boolean;\n    env?: Record<string, string> | undefined;\n    dshEnv?: DshEnvironment | undefined;\n    sandboxPolicy: SandboxExecutionPolicy | undefined;\n}',
   },
   {
     name: 'ShellExecution',
@@ -11578,7 +11621,7 @@ export const TYPE_API: readonly TypeApiEntry[] = [
   },
   {
     name: 'ShellProcess',
-    declaration: 'export interface ShellProcess {\n    status: ShellProcessStatus;\n    exitCode: number | null;\n    signal: NodeJS.Signals | null;\n    readonly done: Promise<void>;\n    sandbox?: ShellSandboxInfo;\n    readOutput(): ShellProcessRead;\n    observed: ShellObservedStreams;\n    kill(): boolean;\n}',
+    declaration: 'export interface ShellProcess {\n    status: ShellProcessStatus;\n    exitCode: number | null;\n    signal: NodeJS.Signals | null;\n    readonly done: Promise<void>;\n    sandbox?: ShellSandboxInfo;\n    readOutput(): ShellProcessRead;\n    observed: ShellObservedStreams;\n    writeInput?(text: string, options?: {\n        close?: boolean;\n    }): number;\n    kill(): boolean;\n}',
   },
   {
     name: 'ShellProcessRead',

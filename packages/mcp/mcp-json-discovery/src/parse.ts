@@ -52,7 +52,11 @@ export interface ParsedMcpJson {
   readonly unknownFields: readonly string[]
 }
 
-/** Expand `${VAR}` and `$VAR` references against the supplied lookup. */
+/** Expand `${VAR}` and `$VAR` references against the supplied lookup.
+ * @param value - the raw string from the discovery document.
+ * @param env - the environment consulted for each reference.
+ * @returns the string with resolvable references substituted.
+ */
 export function expandEnvVars(value: string, env: Readonly<Record<string, string | undefined>>): string {
   return value.replaceAll(ENV_REFERENCE, (_match, braced: string | undefined, bare: string | undefined) =>
     env[braced ?? bare ?? ''] ?? '')

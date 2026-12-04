@@ -1730,11 +1730,11 @@ describe('LocalJobRegistry.write', () => {
 
   it('throws for unknown and foreign jobs', async () => {
     const ctx = await harness()
-    expect(() => ctx.jobs.write(JobId('bash-missing'), 'x')).toThrow('unknown job bash-missing')
+    expect(() => ctx.jobs.write(brandString<JobId>('bash-missing'), 'x')).toThrow('unknown job bash-missing')
 
     const owner = await liveAgent(ctx, 'write-owner')
     const id = ctx.jobs.start(producer({ owner, input: () => 1 }).spec)
-    expect(() => ctx.jobs.write(id, 'x', undefined, SessionId('other-session'))).toThrow('belongs to another session')
+    expect(() => ctx.jobs.write(id, 'x', undefined, brandString<SessionId>('other-session'))).toThrow('belongs to another session')
     expect(ctx.jobs.write(id, 'x', undefined, owner.id)).toBe(1)
   })
 })

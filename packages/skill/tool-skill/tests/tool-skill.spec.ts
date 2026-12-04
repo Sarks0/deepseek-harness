@@ -439,7 +439,7 @@ describe('dsh-tool-skill', () => {
       invalidate = control.invalidate
       return provider
     })
-    const session = Session.create(SessionId('catalog-hint-digest'))
+    const session = Session.create(brandString<SessionId>('catalog-hint-digest'))
     const agent = sessionAgent(session)
     openMessageTurn(session)
 
@@ -1515,7 +1515,7 @@ describe('deterministic trigger injection', () => {
       source: 'runtime',
       content: 'Digest body.',
     })
-    const session = Session.create(SessionId('trigger-digest'))
+    const session = Session.create(brandString<SessionId>('trigger-digest'))
     const agent = sessionAgent(session)
     openMessageTurn(session)
 
@@ -1601,7 +1601,7 @@ describe('deterministic trigger injection', () => {
     await ctx.plugin(SystemPrompt)
     await ctx.plugin(ToolRuntime)
     await ctx.plugin(SessionProjectionRegistry)
-    await ctx.plugin(NativeToolExecutor)
+    await ctx.plugin(NativeToolRegistry)
     await ctx.plugin(AgentRegistry)
     await ctx.plugin(SkillRegistry)
 

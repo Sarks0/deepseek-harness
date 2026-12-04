@@ -47,6 +47,7 @@ class LookupShell extends ShellExecutor {
       ...request,
       workdir: request.workdir ?? process.cwd(), timeoutMs: request.timeoutMs ?? 1_234,
       onExpiry: 'kill', stdoutMaxBytes: 64_000, sandboxPolicy: request.sandboxPolicy,
+      liveStdin: request.liveStdin === true,
     }
   }
 

@@ -58,7 +58,7 @@ describe('ApprovalService.request subject passthrough', () => {
       return await next()
     })
     const outcome = await ctx.approval.request(requestOf(agent, {
-      callId: ToolCallId('call-subject'),
+      callId: brandString<ToolCallId>('call-subject'),
       subject: { kind: 'sandbox-escalation', from: 'workspace-write', to: 'danger-full-access', command: 'echo hi' },
     }))
     expect(outcome).toBe('unavailable')

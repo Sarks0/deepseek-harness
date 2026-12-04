@@ -14,12 +14,18 @@ import type { GrantScope } from './types.ts'
 /** Separator that cannot appear in any key component's vocabulary. */
 const KEY_SEPARATOR = '\0'
 
-/** Directory keys carry a trailing separator so `/a/foo` never covers `/a/foobar`. */
+/** Directory keys carry a trailing separator so `/a/foo` never covers `/a/foobar`.
+ * @param prefix - the directory prefix to normalize.
+ * @returns the prefix ending in the platform separator.
+ */
 export function directoryPrefix(prefix: string): string {
   return prefix.endsWith(sep) ? prefix : `${prefix}${sep}`
 }
 
-/** sha256 over the verbatim command string, hex-encoded. */
+/** sha256 over the verbatim command string, hex-encoded.
+ * @param command - the exact command text a grant covers.
+ * @returns the lowercase hex digest.
+ */
 export function commandDigest(command: string): string {
   return createHash('sha256').update(command, 'utf8').digest('hex')
 }

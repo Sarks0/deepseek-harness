@@ -25,6 +25,13 @@ export const name = 'mcp-json-discovery'
 
 /** Per-call timeout forwarded to every discovered server, the bridge's default. */
 const DEFAULT_TOOL_CALL_TIMEOUT_MS = 60_000
+/** Config fields the bridge schema requires but a discovery document never states; these mirror its defaults. */
+const BRIDGE_DEFAULTS = {
+  closeTimeoutMs: 5_000,
+  expandTemplates: false,
+  toolLoading: 'eager',
+  catalogDescriptionMaxLength: 160,
+} as const
 /** The module specifier of the plugin explicit rows name. */
 const MCP_CLIENT_MODULE = '@deepseek-ai/dsh-mcp-client'
 
@@ -90,6 +97,7 @@ function mcpClientConfig(server: DiscoveredServer): mcpClient.Config {
       cwd: server.stdio.cwd ?? '',
       toolCallTimeoutMs: DEFAULT_TOOL_CALL_TIMEOUT_MS,
       failOnStartupError: false,
+      ...BRIDGE_DEFAULTS,
     }
   }
   const http = server.streamableHttp
@@ -103,6 +111,7 @@ function mcpClientConfig(server: DiscoveredServer): mcpClient.Config {
     headers: { ...http.headers },
     toolCallTimeoutMs: DEFAULT_TOOL_CALL_TIMEOUT_MS,
     failOnStartupError: false,
+    ...BRIDGE_DEFAULTS,
   }
 }
 

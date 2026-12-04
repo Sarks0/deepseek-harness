@@ -923,6 +923,13 @@ const SERVICE_ROLES: ServiceRole[] = [
     note: 'One-shot permission decisions dispatched over the `approval/request` waterfall; answerers are listeners (the ACP bridge for its own agents), absence fails closed to `unavailable`.',
   },
   {
+    key: 'approvalMemory',
+    pkg: 'approval-memory',
+    title: 'Remembered approval grants',
+    mode: 'service',
+    note: 'Answers a matching `approval/request` from a stored grant, records choices through its `remember` Remote, and lists or revokes grants; a store failure delegates, so the plugin behaves exactly like not being composed.',
+  },
+  {
     key: 'permissionPresets',
     pkg: 'permission-presets',
     title: 'Permission presets',

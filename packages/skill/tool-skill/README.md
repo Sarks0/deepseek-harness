@@ -9,7 +9,7 @@ English | [中文](README.zh.md)
 
 ## Summary
 
-Agents can discover and load skills during a session. For every Agent in the scope where the `skill` tool is registered, model-invocable skills or incomplete discovery produce a durable catalog before the first request, listing capped descriptions and — when a skill declares one — capped `use when:` routing hints. The tool loads full instructions; users can invoke a user-invocable skill with `/name`, which injects the same instructions into that step, and a natural-language claim that matches a skill's trigger text receives a short reminder naming the match. Entry, model-invocability, and completeness changes append a replacement catalog. Incomplete discovery publishes confirmed skills with a warning, including when none are confirmed. Configure `catalogDescriptionMaxLength` and `catalogWhenToUseMaxLength` to cap each rendered line, `triggerInjection` and `triggerInjectionMax` to shape the reminder, and `excludedSkills` to omit exact skill names.
+Agents can discover and load skills during a session. For each Agent where the `skill` tool is registered, model-invocable skills or incomplete discovery produce a durable catalog before the first request, listing capped descriptions and `use when:` hints. The tool loads full instructions; users invoke a skill with `/name`, and a prompt matching a skill's trigger text gets a short reminder. Membership, invocability, and completeness changes append replacements; incomplete discovery warns. Configure the catalog length caps, the trigger reminder, and `excludedSkills`.
 
 ## Table of Contents
 

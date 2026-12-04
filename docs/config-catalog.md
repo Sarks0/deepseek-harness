@@ -2107,7 +2107,7 @@ export interface Config {
 
 ## `@deepseek-ai/dsh-fs-local`
 
-- `source`: [`packages/fs/fs-local/src/index.ts:53`](../packages/fs/fs-local/src/index.ts)
+- `source`: [`packages/fs/fs-local/src/index.ts:54`](../packages/fs/fs-local/src/index.ts)
 
 ```ts config-catalog
 /** Configuration for the local filesystem backend. */
@@ -2167,7 +2167,7 @@ export interface Config {
 
 - `inject`: `agentDefaultModel` · `agents` · `sessions`
 - `refs`: [`ApprovalPolicy`](subsystems/approval.md)
-- `source`: [`packages/bundle/headless/src/index.ts:49`](../packages/bundle/headless/src/index.ts)
+- `source`: [`packages/bundle/headless/src/index.ts:50`](../packages/bundle/headless/src/index.ts)
 
 ```ts config-catalog
 /** Plugin config: the task and run options resolved from this app's injected provider service. */
@@ -3300,6 +3300,31 @@ export interface McpOAuthConfig {
 ```
 <!-- END GENERATED config-catalog:@deepseek-ai/dsh-mcp-client -->
 
+<!-- BEGIN GENERATED config-catalog:@deepseek-ai/dsh-mcp-json-discovery -->
+<a id="deepseek-aidsh-mcp-json-discovery"></a>
+
+## `@deepseek-ai/dsh-mcp-json-discovery`
+
+- `source`: [`packages/mcp/mcp-json-discovery/src/index.ts:39`](../packages/mcp/mcp-json-discovery/src/index.ts)
+
+```ts config-catalog
+/** Discovery configuration. */
+export interface Config {
+  /** Whether discovery runs; `false` turns the plugin into a no-op. */
+  enabled?: boolean
+  /**
+   * Path of the discovery document. Relative paths resolve against the
+   * harness launch directory (the deployment workspace — the caller's
+   * directory for package-manager launches, `INIT_CWD ?? process.cwd()`),
+   * the same root the base bundle's sandbox policy uses.
+   */
+  path?: string
+  /** Picomatch patterns naming servers to leave unregistered; empty keeps all. */
+  excludeServers?: string[]
+}
+```
+<!-- END GENERATED config-catalog:@deepseek-ai/dsh-mcp-json-discovery -->
+
 <!-- BEGIN GENERATED config-catalog:@deepseek-ai/dsh-mcp-manager -->
 <a id="deepseek-aidsh-mcp-manager"></a>
 
@@ -3354,30 +3379,6 @@ export interface McpManagedServerEntry {
 }
 ```
 <!-- END GENERATED config-catalog:@deepseek-ai/dsh-mcp-manager -->
-<!-- BEGIN GENERATED config-catalog:@deepseek-ai/dsh-mcp-json-discovery -->
-<a id="deepseek-aidsh-mcp-json-discovery"></a>
-
-## `@deepseek-ai/dsh-mcp-json-discovery`
-
-- `source`: [`packages/mcp/mcp-json-discovery/src/index.ts:32`](../packages/mcp/mcp-json-discovery/src/index.ts)
-
-```ts config-catalog
-/** Discovery configuration. */
-export interface Config {
-  /** Whether discovery runs; `false` turns the plugin into a no-op. */
-  enabled?: boolean
-  /**
-   * Path of the discovery document. Relative paths resolve against the
-   * harness launch directory (the deployment workspace — the caller's
-   * directory for package-manager launches, `INIT_CWD ?? process.cwd()`),
-   * the same root the base bundle's sandbox policy uses.
-   */
-  path?: string
-  /** Picomatch patterns naming servers to leave unregistered; empty keeps all. */
-  excludeServers?: string[]
-}
-```
-<!-- END GENERATED config-catalog:@deepseek-ai/dsh-mcp-json-discovery -->
 
 <!-- BEGIN GENERATED config-catalog:@deepseek-ai/dsh-message-feedback -->
 <a id="deepseek-aidsh-message-feedback"></a>
@@ -3907,7 +3908,7 @@ export interface Config {
 
 - `inject`: `sessionProjections`
 - `refs`: [`SandboxMode`](subsystems/sandbox.md)
-- `source`: [`packages/sandbox/sandbox-policy/src/index.ts:96`](../packages/sandbox/sandbox-policy/src/index.ts)
+- `source`: [`packages/sandbox/sandbox-policy/src/index.ts:97`](../packages/sandbox/sandbox-policy/src/index.ts)
 
 ```ts config-catalog
 /**
@@ -3922,8 +3923,9 @@ export interface Config {
   mode?: SandboxMode
   /**
    * Absolute fallback root for agentless calls and, without the working-directory
-   * service, sessions without a header directory (default: `process.cwd()`).
-   * Normal agent calls use their session's working directory instead.
+   * service, sessions without a header directory (default: the launch directory,
+   * `INIT_CWD ?? process.cwd()`). Normal agent calls use their session's working
+   * directory instead.
    */
   workspaceRoot?: string
   /**
@@ -6189,7 +6191,7 @@ export interface Config {
 ## `@deepseek-ai/dsh-working-directory`
 
 - `inject`: `fs` · `sessionProjections` · `systemPrompt`
-- `source`: [`packages/session/working-directory/src/index.ts:75`](../packages/session/working-directory/src/index.ts)
+- `source`: [`packages/session/working-directory/src/index.ts:76`](../packages/session/working-directory/src/index.ts)
 
 ```ts config-catalog
 /** Deployment default for Sessions without an original project directory. */

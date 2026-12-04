@@ -9,7 +9,7 @@ kind: "package-reference"
 
 ## 概述
 
-agent 可以在会话期间发现并加载 skill。对于注册了 `skill` 工具的作用域中的每个 Agent，只要存在模型可调用的 skill 或发现不完整，就会在首次请求前生成持久目录，列出有长度上限的描述，以及（当 skill 声明时）有长度上限的 `use when:` 路由提示。工具加载完整指令；用户可以用 `/name` 调用用户可调用的 skill，把相同的指令注入该步骤；与 skill 触发文本匹配的自然语言请求会收到一条点名匹配项的简短提醒。条目、模型可调用性和完整性变化会追加替换目录。发现不完整时会发布已确认的 skill 并附带警告，即使没有确认任何 skill。可配置 `catalogDescriptionMaxLength` 与 `catalogWhenToUseMaxLength` 来限制每行渲染长度、`triggerInjection` 与 `triggerInjectionMax` 来塑造提醒，并用 `excludedSkills` 按确切名称排除 skill。
+agent 可以在会话期间发现并加载 skill。对于每个注册了 `skill` 工具的 Agent，模型可调用的 skill 或发现不完整会在首次请求前生成持久目录，列出有长度上限的描述和 `use when:` 提示。工具加载完整指令；用户用 `/name` 调用 skill，与 skill 触发文本匹配的请求会收到一条简短提醒。成员关系、可调用性和完整性变化会追加替换目录；发现不完整时会附带警告。可配置目录长度上限、触发提醒和 `excludedSkills`。
 
 ## 目录
 

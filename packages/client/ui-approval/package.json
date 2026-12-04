@@ -61,9 +61,9 @@
     "@deepseek-ai/dsh-llm": "workspace:*",
     "@deepseek-ai/dsh-session": "workspace:*",
     "@deepseek-ai/dsh-typert-protocol": "workspace:*",
+    "@deepseek-ai/dsh-user-approval": "workspace:*",
     "react": "^19.3.1",
-    "react-dom": "^19.3.1",
-    "@deepseek-ai/dsh-client-shortcuts": "workspace:*"
+    "react-dom": "^19.3.1"
   },
   "files": [
     "locale/*.json",

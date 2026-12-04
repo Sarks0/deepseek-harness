@@ -13,7 +13,7 @@
  */
 
 import type { Context } from '@deepseek-ai/cordis'
-import { CommandDefinitionId } from '@deepseek-ai/dsh-commands/brand'
+import { CommandDefinitionId } from '@deepseek-ai/dsh-commands'
 // Side-effect type import: declaration-merges `ctx.commands` onto Context.
 import type {} from '@deepseek-ai/dsh-commands'
 import { resolveDshHome } from '@deepseek-ai/dsh-home-paths'
@@ -79,7 +79,7 @@ export class ApprovalMemoryService extends TypertRemoteService {
     this.choicesConfig = { rememberFsScope: config.rememberFsScope ?? 'file' }
     this.denyPrefixes = config.denyPrefixes ?? [directoryPrefix(resolveDshHome())]
     const opened = ctx.storageDomain.open(approvalGrantsDomain)
-    ctx.effect(() => () => { void opened.then(domain => { void domain.close() }) }, 'approval-memory: grant store')
+    ctx.effect(() => () => { void opened.then(domain => { void domain.close() }, () => { /* the open failed; nothing was mounted to close */ }) }, 'approval-memory: grant store')
     this.opening = opened.then(domain => domain.table('grants'))
     this.registerAnswerer()
     this.registerCommand()
