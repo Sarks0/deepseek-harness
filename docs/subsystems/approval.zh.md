@@ -81,6 +81,11 @@ interface ApprovalRequest extends ApprovalRequestEvent {
 }
 ```
 
+<a id="remembered-grants"></a>
+## 被记住的授权
+
+[`dsh-approval-memory`](../../packages/interaction/approval-memory/README.zh.md) 是一个可选的前置回答方，在任何人类回答方之前检查持久授权存储。命中即以 `allowed-once` 应答 —— 上文的审计对仍然会写入 —— 未命中则原样委托。只有当用户在 Web UI 中对一个携带记忆主体的询问回答 **Always allow** 时才会记录：shell 提权携带逐字命令，文件系统提权携带解析后的目标路径。范围保持保守（sha256 摘要或按段的路径前缀），拒绝记录位于 harness home 之下的范围，`never` 策略仍在任何监听器之前短路（被委托的子代理永远无法消费授权），并且 `/approvals` 可列出或撤销存储中的一切。何时应改用无人值守预设，见[实验室会话](../user/guide/lab-sessions.zh.md)。
+
 ## 分发与审计
 
 `ctx.approval.request(req)` 要求发起请求的会话处于一个尚未结束的轮次内。它追加 `approval/asked`，获取一个结果，追加对应的 `approval/decided`，然后以该结果完成。`never` 策略在服务内部、waterfall 分发之前强制执行，因此即使后来以 `prepend` 注册的应答者也无法绕过它。应答者在负责处理该请求时返回结果，否则调用 `next()` 委托；第一个应答占据唯一的决策槽位。
@@ -142,6 +147,53 @@ overrideOf(session: Session): ApprovalPolicy | undefined
 Types: [Agent](core.zh.md) · [Session](session.zh.md)
 
 Source: [`packages/interaction/user-approval/src/index.ts`](../../packages/interaction/user-approval/src/index.ts)
+
+<a id="ctxapprovalmemory--approvalmemoryservice"></a>
+
+### `ctx.approvalMemory` — `ApprovalMemoryService`
+
+The remembered-grant service: prepend answerer, grant-store owner, and the `remember` / `list` / `revoke` Remote surface plus the `/approvals` command. The domain opens asynchronously in the constructor; every store access awaits that open, and the answerer delegates until it resolves.
+
+```ts cordis-catalog
+/**
+ * Record one grant for a still-pending ask. Validates the live stash for
+ * the call, computes the scope from the validated choice, refuses scopes
+ * beneath the deny prefixes, and writes durably before resolving.
+ * @param callId - the tool call of the still-pending ask.
+ * @param choiceId - the remember choice the user picked.
+ * @returns the recorded grant.
+ */
+@Remote('remember') async remember(callId: string, choiceId: string): Promise<GrantRecord>
+
+/**
+ * The remember choices a still-pending ask offers, so a client can label
+ * its "Always allow" button from the same computation `remember` validates.
+ * @param callId - the tool call of the pending ask.
+ * @returns the presentable choices; empty for an absent or settled ask.
+ */
+@Remote('choices') choices(callId: string): RememberChoice[]
+
+/**
+ * List every remembered grant.
+ * @returns all grant records, in key order.
+ */
+@Remote('list') async list(): Promise<GrantRecord[]>
+
+/**
+ * Revoke every grant whose key starts with the prefix.
+ * @param keyPrefix - store-key prefix; the full key from `list` is exact.
+ * @returns how many grants were removed.
+ */
+@Remote('revoke') async revoke(keyPrefix: string): Promise<number>
+
+/**
+ * Revoke every remembered grant.
+ * @returns how many grants were removed.
+ */
+async clear(): Promise<number>
+```
+
+Source: [`packages/interaction/approval-memory/src/index.ts`](../../packages/interaction/approval-memory/src/index.ts)
 
 <a id="approval-events"></a>
 

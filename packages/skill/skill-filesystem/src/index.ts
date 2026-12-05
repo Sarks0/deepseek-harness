@@ -9,6 +9,8 @@
  * @module @deepseek-ai/dsh-skill-filesystem
  */
 
+import picomatch from 'picomatch'
+
 import { access, lstat, readdir, readFile, realpath, stat } from 'node:fs/promises'
 import { unwatchFile, watchFile, type Stats } from 'node:fs'
 import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path'
@@ -22,6 +24,7 @@ import { canonicalizeWatchPath, resolveAgentsHome, resolveDshHome } from '@deeps
 import {
   BUNDLED_SKILL_RANK,
   isSkillName,
+  SkillError,
   type SkillCandidate,
   type SkillDefinition,
   type SkillInvocationPolicy,
@@ -56,6 +59,12 @@ export interface Config {
   agentsHome?: string
   /** Additional skill roots scanned after project roots and before user roots. */
   customSkillDirs?: string[]
+  /**
+   * Glob-pattern allowlist over discovered skill names; a skill is kept only
+   * when its name matches at least one pattern. Absent or empty keeps every
+   * discovered skill.
+   */
+  includeSkills?: string[]
   /** Whether host-local skill roots are watched for catalog changes. */
   watch?: boolean
   /** Whether Chokidar uses polling instead of native filesystem events. */
@@ -78,6 +87,7 @@ export const Config: Schema<Config> = z.object({
   dshHome: z.string(),
   agentsHome: z.string(),
   customSkillDirs: z.array(z.string()).default([]),
+  includeSkills: z.array(z.string()).default([]),
   watch: z.boolean().default(true),
   watchUsePolling: z.boolean().default(false),
   watchStabilityThresholdMs: z.number().default(DEFAULT_WATCH_STABILITY_THRESHOLD_MS),
@@ -152,6 +162,8 @@ export class FileSystemSkillProvider implements SkillProvider {
   private readonly dshHome: string
   private readonly agentsHome: string
   private readonly customSkillDirs: string[]
+  private readonly includeSkills: readonly string[]
+  private readonly includeMatcher: ((name: string) => boolean) | undefined
   private readonly watchManager: SkillWatchManager
   private readonly bundledSkillDir: string | undefined
   private disposal: Promise<void> | undefined
@@ -166,6 +178,9 @@ export class FileSystemSkillProvider implements SkillProvider {
     this.dshHome = resolveDshHome(config.dshHome)
     this.agentsHome = resolveAgentsHome(config.agentsHome)
     this.customSkillDirs = (config.customSkillDirs ?? []).map(root => resolve(root))
+    // An empty pattern list is "no filtering", not "match nothing".
+    this.includeSkills = config.includeSkills ?? []
+    this.includeMatcher = this.includeSkills.length > 0 ? picomatch([...this.includeSkills]) : undefined
     this.watchManager = new SkillWatchManager(ctx, control.invalidate, resolveWatchConfig(config))
     control.signal.addEventListener('abort', () => { void this.dispose() }, { once: true })
     // The environment bundled root is a default root: an isolated provider
@@ -179,8 +194,8 @@ export class FileSystemSkillProvider implements SkillProvider {
   /**
    * Discover local skill summaries for a cwd-sensitive workspace.
    * @param options - lookup options; `cwd` selects the project roots to scan.
-   * @returns local provider candidates with stable root ranks; watcher startup
-   *   failure returns readable candidates as an incomplete observation.
+   * @returns candidates from readable roots with stable ranks. Failed roots are
+   *   logged and omitted; root or watcher failures make the observation incomplete.
    */
   async list(options: SkillLookupOptions): Promise<SkillCandidate[] | SkillProviderObservation> {
     const roots = await this.roots(options.cwd)
@@ -193,8 +208,18 @@ export class FileSystemSkillProvider implements SkillProvider {
     }
     const candidates: SkillCandidate[] = []
     for (const root of roots) {
-      for (const skill of await discoverRoot(root, this.ctx, this.name)) {
-        candidates.push(skill)
+      options.signal?.throwIfAborted()
+      try {
+        const discovered = await discoverRoot(root, this.ctx, this.name)
+        options.signal?.throwIfAborted()
+        for (const skill of discovered) {
+          if (this.includeMatcher !== undefined && !this.includeMatcher(skill.name)) continue
+          candidates.push(skill)
+        }
+      } catch (error) {
+        options.signal?.throwIfAborted()
+        complete = false
+        this.ctx.logger.warn(`skill root "${root.path}" skipped: ${errorMessage(error)}. Other roots remain available; check this directory's permissions and symlinks. Discovery retries on the next lookup.`)
       }
     }
     return complete ? candidates : { candidates, complete }
@@ -611,7 +636,7 @@ async function settleWatcherOpening(opening: Promise<void> | undefined): Promise
   if (opening === undefined) return
   try {
     await opening
-  } catch {
+  } catch (_watchStartupFailed) {
     // Watch startup already logged the underlying failure; teardown only contains it.
   }
 }
@@ -862,7 +887,7 @@ async function readSkillText(ctx: Context, path: string, signal?: AbortSignal, t
   } catch (error) {
     signal?.throwIfAborted()
     if (isAbsentSkillPathError(error)) return undefined
-    throw error
+    throw new SkillError(`failed to read skill file ${path}: ${errorMessage(error)}`, 'SKILL_READ_FAILED', { cause: error })
   }
 }
 

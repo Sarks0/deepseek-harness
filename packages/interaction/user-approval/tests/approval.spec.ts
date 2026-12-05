@@ -1,10 +1,11 @@
 import { describe, expect, it, onTestFinished, vi } from 'vitest'
 import { Context } from '@deepseek-ai/cordis'
 import type { Agent } from '@deepseek-ai/dsh-agent'
-import { ToolCallId, createUserMessage } from '@deepseek-ai/dsh-llm'
+import { brandString } from '@deepseek-ai/dsh-brand'
+import { type ToolCallId, createUserMessage } from '@deepseek-ai/dsh-llm'
 import { carrierKeyOf, createScope } from '@deepseek-ai/dsh-scope'
 import type { Scope } from '@deepseek-ai/dsh-scope'
-import SessionStore, { Session, SessionId } from '@deepseek-ai/dsh-session'
+import SessionStore, { Session, type SessionId } from '@deepseek-ai/dsh-session'
 import type { SessionEvent } from '@deepseek-ai/dsh-session'
 import SessionProjectionRegistry from '@deepseek-ai/dsh-session-projection'
 import SystemPrompt from '@deepseek-ai/dsh-system-prompt'
@@ -47,6 +48,38 @@ function requestOf(agent: Agent, overrides: Partial<ApprovalRequest> = {}): Appr
   return { agent, toolName: 'echo', ...overrides }
 }
 
+describe('ApprovalService.request subject passthrough', () => {
+  it('forwards the remember subject to answerers verbatim', async () => {
+    const ctx = await mounted()
+    const { agent } = fakeAgent(ctx)
+    const seen: { subject?: unknown }[] = []
+    ctx.on('approval/request', async (req, next) => {
+      seen.push({ subject: (req as { subject?: unknown }).subject })
+      return await next()
+    })
+    const outcome = await ctx.approval.request(requestOf(agent, {
+      callId: brandString<ToolCallId>('call-subject'),
+      subject: { kind: 'sandbox-escalation', from: 'workspace-write', to: 'danger-full-access', command: 'echo hi' },
+    }))
+    expect(outcome).toBe('unavailable')
+    expect(seen).toEqual([{ subject: { kind: 'sandbox-escalation', from: 'workspace-write', to: 'danger-full-access', command: 'echo hi' } }])
+  })
+
+  it('an absent subject reaches answerers as absent and changes nothing', async () => {
+    const ctx = await mounted()
+    const { agent, appended } = fakeAgent(ctx)
+    const seen: { subject?: unknown }[] = []
+    ctx.on('approval/request', async (req, next) => {
+      seen.push({ subject: (req as { subject?: unknown }).subject })
+      return await next()
+    })
+    await expect(ctx.approval.request(requestOf(agent))).resolves.toBe('unavailable')
+    expect(seen).toEqual([{ subject: undefined }])
+    // The audit pair records exactly the pre-existing fields — no subject.
+    expect(appended.map(entry => entry.type)).toEqual(['approval/asked', 'approval/decided'])
+  })
+})
+
 describe('ApprovalService.request', () => {
   it('throws before appending anything when no turn has ever opened (idle ask)', async () => {
     const ctx = await mounted()
@@ -68,7 +101,7 @@ describe('ApprovalService.request', () => {
     const ctx = await mounted()
     const { agent, appended } = fakeAgent(ctx)
 
-    const outcome = await ctx.approval.request(requestOf(agent, { callId: ToolCallId('call-1'), reason: 'hook says ask' }))
+    const outcome = await ctx.approval.request(requestOf(agent, { callId: brandString<ToolCallId>('call-1'), reason: 'hook says ask' }))
 
     expect(outcome).toBe('unavailable')
     expect(appended.map(e => e.type)).toEqual(['approval/asked', 'approval/decided'])
@@ -103,7 +136,7 @@ describe('ApprovalService.request', () => {
     })
     const request = requestOf(agent, {
       toolName: 'scoped-tool',
-      callId: ToolCallId('scoped-call'),
+      callId: brandString<ToolCallId>('scoped-call'),
       reason: 'scoped reason',
     })
 
@@ -124,7 +157,7 @@ describe('ApprovalService.request', () => {
   it('contains an approval/asked observer throw after append and still completes the pair', async () => {
     const ctx = await context()
     await ctx.plugin(ApprovalService)
-    const session = ctx.sessions.create(SessionId('asked-observer-throw'))
+    const session = ctx.sessions.create(brandString<SessionId>('asked-observer-throw'))
     session.append('turn/start', { turn: 1 })
     const agent = { session } as unknown as Agent
     const warn = vi.spyOn(ctx.logger, 'warn').mockImplementation(() => {})
@@ -146,7 +179,7 @@ describe('ApprovalService.request', () => {
   it('contains an approval/decided observer throw after append and still resolves', async () => {
     const ctx = await context()
     await ctx.plugin(ApprovalService)
-    const session = ctx.sessions.create(SessionId('decided-observer-throw'))
+    const session = ctx.sessions.create(brandString<SessionId>('decided-observer-throw'))
     session.append('turn/start', { turn: 1 })
     const agent = { session } as unknown as Agent
     const warn = vi.spyOn(ctx.logger, 'warn').mockImplementation(() => {})
@@ -360,7 +393,7 @@ describe('approval policy (the approval/policy fold)', () => {
    * the opened turn satisfies request()'s enclosure precondition.
    */
   function sessionAgent(ctx: Context, id: string): { agent: Agent; session: Session } {
-    const session = ctx.sessions.create(SessionId(id))
+    const session = ctx.sessions.create(brandString<SessionId>(id))
     session.append('turn/start', { turn: 1 })
     const agent = { id, session } as unknown as Agent
     return { agent, session }

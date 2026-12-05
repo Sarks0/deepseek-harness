@@ -6,7 +6,7 @@
  */
 
 import type { Context } from '@deepseek-ai/cordis'
-import { defineTool } from '@deepseek-ai/dsh-tools'
+import { ToolArgsError, defineTool } from '@deepseek-ai/dsh-tools'
 import type { DiffCallView, DiffResultView, ToolResult } from '@deepseek-ai/dsh-tools'
 import type {} from '@deepseek-ai/dsh-fs'
 import { computeHunkDiffs, diffsFromMeta } from './diff.ts'
@@ -45,9 +45,9 @@ interface EditToolArgs {
  * @returns the camelCased input with `replace_all` defaulted to false.
  */
 export function parseEditArgs(args: { file_path: string; old_string: string; new_string: string; replace_all?: boolean }): EditInput {
-  if (args.file_path.trim().length === 0) throw new Error('file_path must be a non-empty string')
-  if (args.old_string.length === 0) throw new Error('old_string must be a non-empty string')
-  if (args.old_string === args.new_string) throw new Error('old_string and new_string must differ')
+  if (args.file_path.trim().length === 0) throw new ToolArgsError(['file_path must be a non-empty string'])
+  if (args.old_string.length === 0) throw new ToolArgsError(['old_string must be a non-empty string'])
+  if (args.old_string === args.new_string) throw new ToolArgsError(['old_string and new_string must differ'])
   return {
     filePath: args.file_path,
     oldString: args.old_string,
@@ -69,21 +69,18 @@ export function formatEditOutput(displayPath: string, replaceAll: boolean): stri
 }
 
 /**
- * Register the `edit` tool and its scope-aware system-prompt guidance.
+ * Register the `edit` tool and its system-prompt guidance with the same lifetime.
  * @param ctx - the plugin context; registrations are effects scoped to it, and execution uses its `fs` service.
  * @param sandbox - the shared sandbox-escalation API (advertisement, mode stamping, denial mapping).
  */
 export function applyEditTool(ctx: Context, sandbox: FsSandboxController): void {
-  ctx.systemPrompt.section({
-    name: 'tool:edit',
-    order: ctx.systemPrompt.getSectionOrder('TOOL_EDIT'),
-    text: ({ scope }) => ctx.tools.get('edit', scope) === undefined
-      ? ''
-      : 'Read a file before editing it (the default fs-observation-policy requires it), unless you just created or edited it in this session.',
-  })
-
   ctx.tools.register(defineTool({
     name: 'edit',
+    guidance: {
+      order: 'TOOL_EDIT',
+      text: 'Read a file before editing it unless you just created or edited it in this session.',
+      retirement: 'The edit tool is no longer available. Its guidance no longer applies.',
+    },
     description: 'Edit an existing UTF-8 text file by replacing literal text.',
     parameters: {
       file_path: {
@@ -118,10 +115,11 @@ export function applyEditTool(ctx: Context, sandbox: FsSandboxController): void 
     },
     async execute(args: EditToolArgs, exec) {
       const input = parseEditArgs(args)
-      // Resolve the per-call sandbox policy (approved mode > session override
-      // > backend default, plus the session cwd root) BEFORE anything executes.
-      const sandboxPolicy = await sandbox.resolvePolicy('edit', args, exec)
+      // Resolve the target first so the per-call sandbox policy (approved
+      // mode > session override > backend default) can scope an escalation —
+      // and any remembered grant — to the exact path, before anything executes.
       const target = await ctx.fs.resolve(input.filePath, await sessionResolveOptions(ctx, exec))
+      const sandboxPolicy = await sandbox.resolvePolicy('edit', args, exec, [target.displayPath])
       // Single-slot decision: the policy plugin returns { version: vObserved } or
       // throws FS_NOT_OBSERVED; the bare default is undefined (unconditional edit).
       // No stat — the bare default never manufactures a version basis. The intent

@@ -5,11 +5,11 @@
  * @module @deepseek-ai/dsh-jobs/types
  */
 
-import type { SessionEventMap, SessionId } from '@deepseek-ai/dsh-session'
+import type { SessionEventMap, SessionId } from '@deepseek-ai/dsh-session/types'
 import type { JobId } from './brand.ts'
 import type { JobChannel, JobChunk, JobKind, JobView } from './view.ts'
 
-export { JobId } from './brand.ts'
+export type { JobId } from './brand.ts'
 export type { JobChannel, JobChunk, JobKind, JobKindMap, JobStatus, JobView } from './view.ts'
 
 /** Tool dispatch that created a job; nested calls retain their root invocation. */
@@ -75,6 +75,12 @@ export interface JobOutcome {
    * reason, the registry appends that reason.
    */
   detail?: string
+  /**
+   * Exit code of the process the job ran, for a producer that runs one. A
+   * nonzero code on a `completed` job means the command reported failure while
+   * the job itself finished.
+   */
+  exitCode?: number
   /**
    * Return value for jobs whose result is a value rather than a stream (a
    * workflow's rendered result, a subagent's report). The output ring carries
@@ -161,6 +167,15 @@ export interface JobHooks {
    * {@link done}; throws propagate. The optional reason is forwarded verbatim.
    */
   cancel(reason?: string): void
+  /**
+   * Write UTF-8 text to the job's live stdin, when the producer started one.
+   * Optional: producers without an interactive stdin simply omit it, and the
+   * registry's {@link JobRegistry.write} then reports that the job has none.
+   * @param text - the bytes to write, exactly as given.
+   * @param options - `close` ends the stream after this write.
+   * @returns the number of UTF-8 bytes written.
+   */
+  input?(text: string, options?: { close?: boolean }): number
   /**
    * Resolves after the producer releases its resources, not merely when work
    * finishes. Must not reject; the runtime converts a rejection to `failed`.

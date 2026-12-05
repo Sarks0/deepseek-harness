@@ -1,5 +1,5 @@
 /**
- * Model-facing `job_output`, `job_list`, and `job_kill` tools over
+ * Model-facing `job_input`, `job_output`, `job_list`, and `job_kill` tools over
  * `ctx.jobs`. Loading the plugin attaches the controller required by
  * producers. It also delivers completions the model has not already
  * collected to the owning agent: injected into a busy owner's next step, or
@@ -15,14 +15,15 @@ import z from '@deepseek-ai/schemastery'
 import { boundContextSummary, createUserMessage, type ContentBlock } from '@deepseek-ai/dsh-llm'
 import type { ContextFormed, MessageId } from '@deepseek-ai/dsh-llm'
 import { TextRetainer } from '@deepseek-ai/dsh-output-retention'
-import { defineTool } from '@deepseek-ai/dsh-tools'
+import { defineTool, ToolArgsError } from '@deepseek-ai/dsh-tools'
 import type { GenericCallView, ToolDefinition, ToolExecution } from '@deepseek-ai/dsh-tools'
-import { JobId } from '@deepseek-ai/dsh-jobs'
+import type { JobId } from '@deepseek-ai/dsh-jobs'
 import type { JobEvent, JobView, JobRead } from '@deepseek-ai/dsh-jobs'
 import type { Agent } from '@deepseek-ai/dsh-agent'
 import type {} from '@deepseek-ai/dsh-agent'
 import { publicJob, renderModelDelta, statusLine } from './render.ts'
 import type { PublicJobSnapshot } from './render.ts'
+import { brandString } from '@deepseek-ai/dsh-brand'
 declare module '@deepseek-ai/dsh-llm' {
   interface MessageSourceMap {
     'tool-jobs': { kind: 'tool-jobs' } & ContextFormed
@@ -208,9 +209,9 @@ function visibleOutputLimit(ctx: Context, exec: ToolExecution): number | undefin
 /** Validate the non-empty constraint that ParameterSchemaSpec cannot express. */
 function validateJobId(value: string): JobId {
   if (value.length === 0) {
-    throw new Error(`invalid job_id: expected a non-empty string, got ${JSON.stringify(value)}`)
+    throw new ToolArgsError([`invalid job_id: expected a non-empty string, got ${JSON.stringify(value)}`])
   }
-  return JobId(value)
+  return brandString<JobId>(value)
 }
 
 /** Pending presentation shared by the three generic job controls. */
@@ -317,6 +318,7 @@ export function apply(ctx: Context, config: Config): void {
     name: 'tool:jobs',
     order: ctx.systemPrompt.getSectionOrder('TOOL_JOBS'),
     text: 'Track every background job id you start. You are notified in-session when a job finishes — do not busy-poll or sleep on one; keep working on independent steps and do not duplicate a running job\'s work. Before giving a final answer, collect every still-relevant job with job_output (set wait: true only when you are genuinely blocked on it), and job_kill jobs that stopped mattering.',
+    retirement: 'The background-job tools are no longer available. Their guidance no longer applies.',
   })
 
   // Live jobs whose kill the model itself requested through `job_kill`: that
@@ -457,6 +459,9 @@ export function apply(ctx: Context, config: Config): void {
     },
     async execute(args, exec) {
       const id = validateJobId(args.job_id)
+      if (args.timeout_ms !== undefined && (!Number.isFinite(args.timeout_ms) || args.timeout_ms <= 0)) {
+        throw new ToolArgsError([`invalid timeout_ms: expected a positive number of milliseconds, got ${JSON.stringify(args.timeout_ms)}`])
+      }
       const jobs = ctx.jobs
       const agent = exec.agent
       // A wait this execution ends on next-step input claims the read that
@@ -509,7 +514,11 @@ export function apply(ctx: Context, config: Config): void {
             // An input released this wait, so the read below carries the
             // current state; a cancellation leaves no consumer for that read,
             // and the claim's release delivers the settlement it withheld.
-            if (exec.signal.aborted) throw new Error('wait aborted')
+            if (exec.signal.aborted) {
+              const aborted = new Error('wait aborted')
+              aborted.name = 'AbortError'
+              throw aborted
+            }
           } finally {
             unsubscribe()
           }
@@ -541,6 +550,8 @@ export function apply(ctx: Context, config: Config): void {
     name: 'job_list',
     description: 'List your background jobs (running and finished) with their ids, kinds, and statuses.',
     parameters: {},
+    // Listing reads a status snapshot and consumes no output cursor or completion notice.
+    isConcurrencySafe: () => true,
     output: {
       schema: { type: 'array', items: PUBLIC_JOB_SCHEMA },
       render: (_args, jobs) => [{
@@ -600,5 +611,42 @@ export function apply(ctx: Context, config: Config): void {
       })
     },
     presentCall: args => presentJobCall(`Kill background job ${args.job_id}`, 'execute', args.job_id),
+  }))
+
+  ctx.tools.register(defineTool({
+    name: 'job_input',
+    description: 'Write text to a running background job\'s stdin, when its producer started one — answer a password or certificate prompt, feed a REPL, or close the stream.',
+    parameters: {
+      job_id: { type: 'string', required: true, description: 'Job id returned by the tool that started the background work.' },
+      text: { type: 'string', required: true, description: 'UTF-8 text to write. Append a newline (\\n) where the program expects Enter. May be empty when only closing the stream.' },
+      close: { type: 'boolean', description: 'Close the job\'s stdin after writing. Defaults to false.' },
+    },
+    output: {
+      schema: {
+        type: 'object',
+        additionalProperties: false,
+        properties: {
+          written: { type: 'integer', required: true },
+          closed: { type: 'boolean', required: true },
+          job: { ...PUBLIC_JOB_SCHEMA, required: true },
+        },
+      },
+      render: (_args, value) => [{
+        type: 'text',
+        text: `wrote ${String(value.written)} bytes to stdin of job ${value.job.id}`
+          + `${value.closed ? ' and closed the stream' : ''}\n${statusLine(value.job)}`,
+      }],
+    },
+    execute(args, exec) {
+      const id = validateJobId(args.job_id)
+      // The written text may carry secrets; only its length enters the result.
+      const written = ctx.jobs.write(id, args.text, { close: args.close === true }, exec.agent?.id)
+      return Promise.resolve({
+        written,
+        closed: args.close === true,
+        job: publicJob(ctx.jobs.get(id, exec.agent?.id)),
+      })
+    },
+    presentCall: args => presentJobCall(`Write to stdin of background job ${args.job_id}`, 'execute', args.job_id),
   }))
 }

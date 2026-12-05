@@ -81,6 +81,10 @@ interface ApprovalRequest extends ApprovalRequestEvent {
 }
 ```
 
+## Remembered grants
+
+[`dsh-approval-memory`](../../packages/interaction/approval-memory/README.md) is an opt-in prepend answerer that checks a durable grant store before any human answerer. A matching grant answers `allowed-once` — the audit pair above still lands — and a miss delegates unchanged. Recording happens only when a person answers **Always allow** in the Web UI for an ask whose asker supplied a remember subject: shell escalations carry the verbatim command, filesystem escalations the resolved target path. Scopes are conservative (a sha256 digest or a segment-aware path prefix), recording beneath the harness home is refused, the `never` policy still short-circuits before any listener (delegated children can never consume grants), and `/approvals` lists or revokes everything the store holds. See [Lab sessions](../user/guide/lab-sessions.md) for when to prefer the unattended preset instead.
+
 ## Dispatch and audit
 
 `ctx.approval.request(req)` requires the requesting session to be inside an open turn. It appends `approval/asked`, obtains one outcome, appends the matching `approval/decided`, and resolves with that outcome. The `never` policy is enforced inside the service before waterfall dispatch, so even an answerer registered later with `prepend` cannot bypass it. Answerers return an outcome when they own the request or call `next()` to delegate; the first answer occupies the single decision slot.
@@ -142,6 +146,53 @@ overrideOf(session: Session): ApprovalPolicy | undefined
 Types: [Agent](core.md) · [Session](session.md)
 
 Source: [`packages/interaction/user-approval/src/index.ts`](../../packages/interaction/user-approval/src/index.ts)
+
+<a id="ctxapprovalmemory--approvalmemoryservice"></a>
+
+### `ctx.approvalMemory` — `ApprovalMemoryService`
+
+The remembered-grant service: prepend answerer, grant-store owner, and the `remember` / `list` / `revoke` Remote surface plus the `/approvals` command. The domain opens asynchronously in the constructor; every store access awaits that open, and the answerer delegates until it resolves.
+
+```ts cordis-catalog
+/**
+ * Record one grant for a still-pending ask. Validates the live stash for
+ * the call, computes the scope from the validated choice, refuses scopes
+ * beneath the deny prefixes, and writes durably before resolving.
+ * @param callId - the tool call of the still-pending ask.
+ * @param choiceId - the remember choice the user picked.
+ * @returns the recorded grant.
+ */
+@Remote('remember') async remember(callId: string, choiceId: string): Promise<GrantRecord>
+
+/**
+ * The remember choices a still-pending ask offers, so a client can label
+ * its "Always allow" button from the same computation `remember` validates.
+ * @param callId - the tool call of the pending ask.
+ * @returns the presentable choices; empty for an absent or settled ask.
+ */
+@Remote('choices') choices(callId: string): RememberChoice[]
+
+/**
+ * List every remembered grant.
+ * @returns all grant records, in key order.
+ */
+@Remote('list') async list(): Promise<GrantRecord[]>
+
+/**
+ * Revoke every grant whose key starts with the prefix.
+ * @param keyPrefix - store-key prefix; the full key from `list` is exact.
+ * @returns how many grants were removed.
+ */
+@Remote('revoke') async revoke(keyPrefix: string): Promise<number>
+
+/**
+ * Revoke every remembered grant.
+ * @returns how many grants were removed.
+ */
+async clear(): Promise<number>
+```
+
+Source: [`packages/interaction/approval-memory/src/index.ts`](../../packages/interaction/approval-memory/src/index.ts)
 
 <a id="approval-events"></a>
 

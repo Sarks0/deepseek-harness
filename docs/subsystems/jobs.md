@@ -161,6 +161,15 @@ interface JobHooks {
    */
   cancel(reason?: string): void
   /**
+   * Write UTF-8 text to the job's live stdin, when the producer started one.
+   * Optional: producers without an interactive stdin simply omit it, and the
+   * registry's {@link JobRegistry.write} then reports that the job has none.
+   * @param text - the bytes to write, exactly as given.
+   * @param options - `close` ends the stream after this write.
+   * @returns the number of UTF-8 bytes written.
+   */
+  input?(text: string, options?: { close?: boolean }): number
+  /**
    * Resolves after the producer releases its resources, not merely when work
    * finishes. Must not reject; the runtime converts a rejection to `failed`.
    * If teardown cancellation throws, the runtime may force-fail only the
@@ -181,6 +190,12 @@ interface JobOutcome {
    * reason, the registry appends that reason.
    */
   detail?: string
+  /**
+   * Exit code of the process the job ran, for a producer that runs one. A
+   * nonzero code on a `completed` job means the command reported failure while
+   * the job itself finished.
+   */
+  exitCode?: number
   /**
    * Return value for jobs whose result is a value rather than a stream (a
    * workflow's rendered result, a subagent's report). The output ring carries
@@ -295,6 +310,8 @@ interface JobView {
   readonly progress?: string
   /** Terminal reason (`exit code: 3`); a recorded kill reason is merged in. */
   readonly detail?: string
+  /** Exit code of the process the job ran, once settled, for a producer that reports one. */
+  readonly exitCode?: number
   /** Epoch ms when the job was registered. */
   readonly startedAt: number
   /** Epoch ms when the job settled; absent while live. */
@@ -404,6 +421,9 @@ Host service backing the generated `ctx.remote.job` namespace.
  * Stream the jobs one session can see — its own plus every unowned job —
  * as whole-set frames: one on open, then one after each coalesced burst of
  * lifecycle commits. The stream has no natural end; the carrier closes it.
+ *
+ * The Gateway names this call's Session resource from `request.sessionId`
+ * through the session controller's resolver; no explicit reader is needed.
  * @param request - the session whose visible set to mirror.
  * @param signal - cancellation owned by the Remote stream carrier.
  * @returns the roster frames.
@@ -506,14 +526,26 @@ abstract readAt(id: JobId, from: number, caller?: SessionId): JobOutputRead
 /**
  * Request cancellation, then mark the job stopping. A producer throw
  * propagates without changing job state. A supplied reason is merged into
- * terminal `detail` when the job settles `killed`. Throws for an unknown
- * or foreign job.
+ * terminal `detail` when the job settles `killed`. Throws for an unknown or
+ * foreign job.
  * @param id - job to cancel.
  * @param caller - killing session checked against the owner.
  * @param reason - cancellation reason forwarded verbatim to the producer.
  * @returns `requested` for live work, otherwise `already-finished`.
  */
 abstract kill(id: JobId, caller?: SessionId, reason?: string): 'requested' | 'already-finished'
+
+/**
+ * Write UTF-8 text to a live job's stdin. Throws for an unknown or foreign
+ * job, a job that already settled, or a producer that started no stdin; a
+ * producer-side write failure propagates.
+ * @param id - job to write to.
+ * @param text - the bytes to write, exactly as given.
+ * @param options - `close` ends the stream after this write.
+ * @param caller - writing session checked against the owner.
+ * @returns the number of UTF-8 bytes written.
+ */
+abstract write(id: JobId, text: string, options?: { close?: boolean }, caller?: SessionId): number
 
 /**
  * Wait for settlement or timeout without cancelling the job. Caller abort

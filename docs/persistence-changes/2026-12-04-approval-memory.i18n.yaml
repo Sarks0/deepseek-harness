@@ -1,0 +1,28 @@
+# Bilingual-pair consistency record for 2026-12-04-approval-memory.md (docs/i18n/README.md): per heading
+# section, a hash of its English and Chinese blocks outside code blocks and generated regions.
+# After editing either side, bring the other along and re-record with:
+#   pnpm run verify-translation-pairing --write docs/persistence-changes/2026-12-04-approval-memory.md
+/:
+  en: 3d5a424ae7d7e46b
+  zh: c22a8e4a62d8cc1a
+/2026-12-04-approval-memory:
+  en: 96aa9bd86511261d
+  zh: 97b662a948574fe5
+/2026-12-04-approval-memory/summary:
+  en: 15bb1688b4a20997
+  zh: 59d93e0a62d19aab
+/2026-12-04-approval-memory/table-of-contents:
+  en: 6cf314a069ceb451
+  zh: 9adff678e9ecab3b
+/2026-12-04-approval-memory/declaration:
+  en: 6907136f28e48c90
+  zh: 02f8298485f3d8e7
+/2026-12-04-approval-memory/compatibility:
+  en: 8e832d938f541ebc
+  zh: b7eb59e0ac94ab59
+/2026-12-04-approval-memory/verification:
+  en: 09647c250d613ad6
+  zh: 522ceae75c228d4f
+/2026-12-04-approval-memory/dev-note:
+  en: b75c8458928b72b9
+  zh: 003ba4e17b4b5269
