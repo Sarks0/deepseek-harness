@@ -72,9 +72,14 @@ interface LoaderEntryOptions {
  * @param ctx - plugin context, used only to reach the loader service.
  * @returns the explicitly configured server names.
  */
+/** The Loader surface discovery reads to find explicit MCP client rows. */
+interface ExplicitRowLoader {
+  entries(): Iterable<{ options?: LoaderEntryOptions }>
+}
+
 function explicitServerNames(ctx: Context): Set<string> {
   const names = new Set<string>()
-  const loader = ctx.get('loader')
+  const loader = ctx.get('loader') as ExplicitRowLoader | undefined
   if (loader === undefined) return names
   for (const entry of loader.entries()) {
     const options = (entry as { options?: LoaderEntryOptions }).options
@@ -101,9 +106,11 @@ function mcpClientConfig(server: DiscoveredServer): mcpClient.Config {
     }
   }
   const http = server.streamableHttp
+  /* v8 ignore start -- the parser guarantees exactly one transport; this guards the type-level union */
   if (http === undefined) {
     throw new Error(`mcp-json-discovery: server "${server.name}" declares neither a stdio nor an HTTP transport`)
   }
+  /* v8 ignore stop */
   return {
     serverName: server.name,
     transport: 'streamable-http',
@@ -125,15 +132,15 @@ function mcpClientConfig(server: DiscoveredServer): mcpClient.Config {
  */
 export async function apply(ctx: Context, config: Config): Promise<void> {
   if (config.enabled === false) return
-  const documentPath = isAbsolute(config.path ?? '.mcp.json')
-    ? (config.path ?? '.mcp.json')
-    : resolve(launchCwd(), config.path ?? '.mcp.json')
+  const requestedPath = config.path ?? '.mcp.json'
+  const documentPath = isAbsolute(requestedPath) ? requestedPath : resolve(launchCwd(), requestedPath)
 
   let text: string
   try {
     text = await readFile(documentPath, 'utf8')
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code === 'ENOENT') return
+    /* v8 ignore next -- Node's fs APIs reject with Error instances */
     throw new Error(`mcp-json-discovery: cannot read ${documentPath}: ${error instanceof Error ? error.message : String(error)}`)
   }
 
@@ -163,6 +170,7 @@ export async function apply(ctx: Context, config: Config): Promise<void> {
     try {
       await ctx.plugin(mcpClient, mcpClientConfig(server))
     } catch (error) {
+      /* v8 ignore next -- Cordis surfaces plugin failures as Error instances */
       ctx.logger.error(
         `mcp-json-discovery: registering server "${server.name}" from ${documentPath} failed: ${error instanceof Error ? error.message : String(error)}`,
       )

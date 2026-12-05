@@ -255,7 +255,9 @@ function readEnvLayer(
  * are checked before either is applied, and accepted values are materialized
  * without replacing inherited ones. The snapshot preserves which layer supplied each value.
  * @param binName - the diagnostic prefix on the diagnostics.
- * @param cwd - the invoking directory whose `.env` is the project layer; defaults to the launch directory ({@link launchCwd}), so a package-manager launch reads the caller's `.env` rather than the package root's.
+ * @param cwd - the invoking directory whose `.env` is the project layer;
+ *   defaults to the launch directory ({@link launchCwd}), so a package-manager
+ *   launch reads the caller's `.env` rather than the package root's.
  * @param warn - sink for the one-line misconfiguration diagnostics.
  * @returns this run's frozen environment snapshot.
  * @throws when either file declares a bootstrap-only variable, except names {@link isHomeLayerRouteName} accepts in the Harness-home file.
@@ -1239,6 +1241,19 @@ export async function auditStartupEntries(
 }
 
 /**
+ * Whether this boot installs the console log sink.
+ *
+ * Snapshot harnesses set `DSH_SNAPSHOT` and assert exact stderr, so their
+ * child trees stay quiet: the same plugin warning would otherwise record a
+ * machine path into the expected output.
+ * @param env - environment to read; defaults to the process environment.
+ * @returns true when the sink should install.
+ */
+export function consoleLogSinkEnabled(env: NodeJS.ProcessEnv = process.env): boolean {
+  return env.DSH_SNAPSHOT === undefined
+}
+
+/**
  * The console log sink every profile boots with: the tree's `warn` and `error`
  * lines always reach stderr, and `info` lines join them only when
  * `DSH_LOG_LEVEL=info` is exported. Without it cordis's `LoggerService` only
@@ -1321,7 +1336,7 @@ export async function boot(
   // harnesses set DSH_SNAPSHOT and assert exact stderr, so their child trees
   // stay quiet: the same plugin warning would otherwise record a machine
   // path into the expected output.
-  if (process.env.DSH_SNAPSHOT === undefined) {
+  if (consoleLogSinkEnabled()) {
     installConsoleLogSink(ctx.logger, process.env.DSH_LOG_LEVEL === 'info')
   }
   // Two failure labels: `prepare` runs before any config-tree entry mounts,

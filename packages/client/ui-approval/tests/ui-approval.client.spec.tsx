@@ -751,7 +751,7 @@ describe('ApprovalPanel remember wiring', () => {
   it('omits onAlways when no remember callback is injected', () => {
     const { props, renderFactorySlot } = panelProps()
     render(<ApprovalPanel {...props} />)
-    const input = renderFactorySlot.mock.calls[0]![1] as unknown as { onAlways?: unknown }
+    const input = renderFactorySlot.mock.calls[0]![1] as { onAlways?: unknown }
     expect(input.onAlways).toBeUndefined()
   })
 
@@ -759,7 +759,7 @@ describe('ApprovalPanel remember wiring', () => {
     const { props, pending, renderFactorySlot } = panelProps()
     const remember = vi.fn(async (ask: PendingApproval) => ask === pending)
     render(<ApprovalPanel {...props} remember={remember} />)
-    const input = renderFactorySlot.mock.calls[0]![1] as unknown as { onAlways: () => Promise<void> }
+    const input = renderFactorySlot.mock.calls[0]![1] as { onAlways: () => Promise<void> }
     const settled = pending.result
     await act(async () => { await input.onAlways() })
     await expect(settled).resolves.toBe('allowed-once')
@@ -770,7 +770,7 @@ describe('ApprovalPanel remember wiring', () => {
     const { props, pending, renderFactorySlot } = panelProps()
     const remember = vi.fn(async () => false)
     render(<ApprovalPanel {...props} remember={remember} />)
-    const input = renderFactorySlot.mock.calls[0]![1] as unknown as { onAlways: () => Promise<void> }
+    const input = renderFactorySlot.mock.calls[0]![1] as { onAlways: () => Promise<void> }
     await act(async () => { await input.onAlways() })
     expect(pending.answerable).toBe(true)
     await act(async () => { await pending.answer('rejected') })

@@ -80,8 +80,17 @@ async function answerApproval(
  * @param ctx - Client root context.
  * @returns the injected callback, or nothing when the namespace is absent.
  */
+/** One Remote call result: a value, or a host-reported failure. */
+type RemoteResult<T> = { ok: true; value: T } | { ok: false; error: { message: string } }
+
+/** The approval-memory Remote namespace, when this host mounts it. */
+interface ApprovalMemoryRemote {
+  choices(callId: string): Promise<RemoteResult<{ id: string }[]>>
+  remember(callId: string, choiceId: string): Promise<{ ok: true } | { ok: false; error: { message: string } }>
+}
+
 function rememberFor(ctx: ClientContext): { remember(pending: PendingApproval): Promise<boolean> } | Record<string, never> {
-  const memory = (ctx.remote as { approvalMemory?: { choices(callId: string): Promise<{ ok: true; value: { id: string }[] } | { ok: false; error: { message: string } }> ; remember(callId: string, choiceId: string): Promise<{ ok: true } | { ok: false; error: { message: string } }> } }).approvalMemory
+  const memory = (ctx.remote as { approvalMemory?: ApprovalMemoryRemote }).approvalMemory
   if (memory === undefined) return {}
   return {
     async remember(pending: PendingApproval): Promise<boolean> {

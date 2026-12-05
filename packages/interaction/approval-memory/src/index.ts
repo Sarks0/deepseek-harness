@@ -79,7 +79,7 @@ export class ApprovalMemoryService extends TypertRemoteService {
     this.choicesConfig = { rememberFsScope: config.rememberFsScope ?? 'file' }
     this.denyPrefixes = config.denyPrefixes ?? [directoryPrefix(resolveDshHome())]
     const opened = ctx.storageDomain.open(approvalGrantsDomain)
-    ctx.effect(() => () => { void opened.then(domain => { void domain.close() }, () => { /* the open failed; nothing was mounted to close */ }) }, 'approval-memory: grant store')
+    ctx.effect(() => () => { void opened.then((domain) => { void domain.close() }, () => { /* the open failed; nothing was mounted to close */ }) }, 'approval-memory: grant store')
     this.opening = opened.then(domain => domain.table('grants'))
     this.registerAnswerer()
     this.registerCommand()
@@ -96,7 +96,7 @@ export class ApprovalMemoryService extends TypertRemoteService {
         if (req.subject === undefined || req.callId === undefined) return await next()
         const hit = await this.matchGrant(req.subject, req.toolName)
         if (hit !== undefined) {
-          void this.touchLastUsed(hit)
+          this.touchLastUsed(hit)
           return 'allowed-once'
         }
         this.pending.set(req.callId, {

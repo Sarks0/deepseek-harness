@@ -703,7 +703,7 @@ describe('sandbox escalation through ctx.approval', () => {
       const seen: { command?: unknown }[] = []
       ctx.on('approval/request', async (req) => {
         seen.push({ command: (req.subject as { command?: unknown } | undefined)?.command })
-        return 'allowed-once' as ApprovalOutcome
+        return 'allowed-once'
       })
       const result = await call(ctx, 'pwsh', { ...escalate, command: 'Get-VM canary' }, sandboxAgent())
       expect(result.isError, text(result)).toBe(false)

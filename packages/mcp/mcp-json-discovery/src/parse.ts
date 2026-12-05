@@ -58,6 +58,7 @@ export interface ParsedMcpJson {
  * @returns the string with resolvable references substituted.
  */
 export function expandEnvVars(value: string, env: Readonly<Record<string, string | undefined>>): string {
+  /* v8 ignore next -- ENV_REFERENCE always captures one name, so the empty fallback is unreachable */
   return value.replaceAll(ENV_REFERENCE, (_match, braced: string | undefined, bare: string | undefined) =>
     env[braced ?? bare ?? ''] ?? '')
 }
@@ -117,7 +118,7 @@ export function parseMcpJson(text: string, env: Readonly<Record<string, string |
     const record = entry as Record<string, unknown>
     const declaredType = record.type
     if (declaredType !== undefined && declaredType !== 'stdio' && declaredType !== 'http') {
-      throw new Error(`server "${name}" declares an unsupported type "${String(declaredType)}"`)
+      throw new Error(`server "${name}" declares an unsupported type "${JSON.stringify(declaredType)}"`)
     }
     const wantsHttp = declaredType === 'http' || (declaredType === undefined && record.url !== undefined)
     const allowed = wantsHttp ? HTTP_FIELDS : STDIO_FIELDS

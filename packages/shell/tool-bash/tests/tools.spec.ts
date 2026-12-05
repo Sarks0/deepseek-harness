@@ -836,7 +836,7 @@ describe('sandbox escalation through the generic task producer', () => {
       const seen: { command?: unknown }[] = []
       ctx.on('approval/request', async (req) => {
         seen.push({ command: (req.subject as { command?: unknown } | undefined)?.command })
-        return 'allowed-once' as ApprovalOutcome
+        return 'allowed-once'
       })
       const result = await call(ctx, 'bash', { ...escalate, command: 'xfreerdp3 /v:canary' }, sandboxAgent())
       expect(result.isError, text(result)).toBe(false)

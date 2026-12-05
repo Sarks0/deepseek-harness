@@ -93,7 +93,7 @@ describe('rememberChoices', () => {
 })
 
 describe('grant record schema', () => {
-  const grants = approvalGrantsDomain.tables.grants!.valueSchema
+  const grants = approvalGrantsDomain.tables.grants.valueSchema
 
   it('accepts each scope kind and rejects a key not derived from the scope', () => {
     const digest = commandDigest('echo hi')

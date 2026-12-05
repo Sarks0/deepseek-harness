@@ -566,8 +566,7 @@ describe('LocalBashExecutor live stdin', () => {
   it('exposes writeInput for a liveStdin spawn and closes on demand', async () => {
     const { bash } = await setup({ timeoutMs: 5_000 })
     const proc = await start(bash, bash.resolve({ command: 'read line; echo "got:$line"; read last; echo "last:$last"', liveStdin: true }))
-    const writeInput = proc.writeInput
-    if (writeInput === undefined) throw new Error('expected writeInput')
+    const writeInput = (text: string, options?: { close?: boolean }) => proc.writeInput?.(text, options)
 
     expect(writeInput('hello\n')).toBe(6)
     await readUntil(proc, 'got:hello')
@@ -583,7 +582,7 @@ describe('LocalBashExecutor live stdin', () => {
   it('spawns without writeInput unless liveStdin is requested', async () => {
     const { bash } = await setup({ timeoutMs: 5_000 })
     const foreground = await start(bash, bash.resolve({ command: 'echo plain' }))
-    expect(foreground.writeInput).toBeUndefined()
+    expect('writeInput' in foreground).toBe(false)
     await foreground.done
   })
 

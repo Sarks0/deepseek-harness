@@ -12,6 +12,7 @@ import type { ApprovalComposerProps } from './contract/slots.ts'
 export function ApprovalPanel(props: ApprovalComposerProps) {
   const approval = props.matched
   const reason = approval.displayReason === undefined ? approval.reason : props.resolveReason(approval.displayReason)
+  const remember = props.remember
   return props.renderFactorySlot('conversation.approval.card', {
     requestKey: approval.key,
     title: reason ?? props.t('escalation', { toolName: approval.toolName }),
@@ -19,9 +20,9 @@ export function ApprovalPanel(props: ApprovalComposerProps) {
     canAnswer: () => approval.answerable,
     onAllow: () => approval.answer('allowed-once'),
     onReject: () => approval.answer('rejected'),
-    ...(props.remember === undefined ? {} : {
+    ...(remember === undefined ? {} : {
       onAlways: async () => {
-        if (await props.remember!(approval)) await approval.answer('allowed-once')
+        if (await remember(approval)) await approval.answer('allowed-once')
       },
     }),
   })

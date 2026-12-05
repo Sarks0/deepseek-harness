@@ -618,7 +618,7 @@ function triggerPhrases(text: string): string[] {
  */
 function matchTriggeredSkills(skills: readonly SkillSummary[], message: string): SkillSummary[] {
   const normalizedMessage = message.toLowerCase()
-  const perSkillTokens = skills.map(skill => {
+  const perSkillTokens = skills.map((skill) => {
     const text = `${skill.description}\n${skill.whenToUse ?? ''}`.toLowerCase()
     return new Set(text.match(TRIGGER_TOKEN) ?? [])
   })

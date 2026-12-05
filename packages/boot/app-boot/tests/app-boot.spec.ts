@@ -9,7 +9,8 @@ import type {} from '@deepseek-ai/dsh-system-prompt'
 import {
   auditStartupEntries, boot, StartupError,
   FAIL_LOUD_RELEASE_TIMEOUT_MS,
-  installConsoleLogSink, installFailLoud, loadEnv, loadLayeredEnv, loadOverlayPatches, resolveConfigPath, type FailLoudEvent, type FailLoudProcess,
+  consoleLogSinkEnabled, installConsoleLogSink, installFailLoud, loadEnv, loadLayeredEnv, loadOverlayPatches,
+  resolveConfigPath, type FailLoudEvent, type FailLoudProcess,
 } from '../src/index.ts'
 
 const NAME = 'dsh-test-bin'
@@ -1404,6 +1405,11 @@ describe('boot', () => {
 })
 
 describe('installConsoleLogSink', () => {
+  it('keeps the sink off for snapshot harness children', () => {
+    expect(consoleLogSinkEnabled({})).toBe(true)
+    expect(consoleLogSinkEnabled({ DSH_SNAPSHOT: 'replay' })).toBe(false)
+  })
+
   /** The stderr lines the sink wrote while `run` drove the logger. */
   function logged(infoEnabled: boolean, run: (logger: Context['logger']) => void): string[] {
     const ctx = new Context()
@@ -1418,7 +1424,7 @@ describe('installConsoleLogSink', () => {
   }
 
   it('always prints warn and error lines to stderr', () => {
-    const lines = logged(false, logger => {
+    const lines = logged(false, (logger) => {
       logger.warn('skipped provider %s', 'acme')
       logger.error('boom %d', 7)
     })
@@ -1427,7 +1433,7 @@ describe('installConsoleLogSink', () => {
   })
 
   it('keeps info lines silent while the DSH_LOG_LEVEL=info gate is unset', () => {
-    const lines = logged(false, logger => {
+    const lines = logged(false, (logger) => {
       logger.info('excluded server "noisy" by configuration')
       logger.warn('visible')
     })
@@ -1436,7 +1442,7 @@ describe('installConsoleLogSink', () => {
   })
 
   it('prints info lines once DSH_LOG_LEVEL=info opens the gate', () => {
-    const lines = logged(true, logger => {
+    const lines = logged(true, (logger) => {
       logger.info('covered server "kb-mcp" from .mcp.json')
     })
     expect(lines.join('')).toContain('covered server "kb-mcp" from .mcp.json')

@@ -94,11 +94,11 @@ describe('ApprovalMemoryService answerer', () => {
     const { ctx, agent, service } = await harness()
     // Seed the store through a real ask answered the way the Web client will
     // be: a later listener remembers, then settles allowed-once.
-    const seen = Promise.withResolvers<void>()
+    const seen = Promise.withResolvers<undefined>()
     ctx.on('approval/request', async (req) => {
       if (req.callId === undefined) return 'rejected'
       await service.remember(String(req.callId), 'command')
-      seen.resolve()
+      seen.resolve(undefined)
       return 'allowed-once'
     })
     await expect(ask(ctx, agent, commandSubject, 'c-seed')).resolves.toBe('allowed-once')

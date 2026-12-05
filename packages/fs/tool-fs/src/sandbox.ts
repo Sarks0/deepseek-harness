@@ -88,7 +88,9 @@ export class FsSandboxController {
    * @returns the policy to pass to the mutation, or undefined for an
    *   unsandboxed backend.
    */
-  async resolvePolicy(toolName: string, args: FsEscalationArgs, exec: ToolExecution, rememberPaths?: readonly string[]): Promise<SandboxExecutionPolicy | undefined> {
+  async resolvePolicy(
+    toolName: string, args: FsEscalationArgs, exec: ToolExecution, rememberPaths?: readonly string[],
+  ): Promise<SandboxExecutionPolicy | undefined> {
     // The schema omits both fields without a sandboxing filesystem; reject them before pairing checks.
     if (this.escalationModes.length === 0 && (args.sandbox_permissions !== undefined || (args.justification ?? '').trim() !== '')) {
       throw new ToolArgsError(['sandbox_permissions and justification are not available in this composition (no sandboxing filesystem to escalate)'])

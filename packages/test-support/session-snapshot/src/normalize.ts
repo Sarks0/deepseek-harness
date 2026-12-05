@@ -499,7 +499,7 @@ function tokenizeSkillTriggerDigests(log: string): string {
   return log.split('\n').map((line) => {
     if (line.trim().length === 0) return line
     const record = JSON.parse(line) as unknown
-    let changed = false
+    const state = { changed: false }
     const visit = (value: unknown): void => {
       if (Array.isArray(value)) {
         for (const item of value) visit(item)
@@ -509,12 +509,12 @@ function tokenizeSkillTriggerDigests(log: string): string {
       const object = value as Record<string, unknown>
       if (object.kind === 'skill-trigger' && typeof object.digest === 'string') {
         object.digest = SKILL_TRIGGER_DIGEST_TOKEN
-        changed = true
+        state.changed = true
       }
       for (const child of Object.values(object)) visit(child)
     }
     visit(record)
-    return changed ? JSON.stringify(record) : line
+    return state.changed ? JSON.stringify(record) : line
   }).join('\n')
 }
 

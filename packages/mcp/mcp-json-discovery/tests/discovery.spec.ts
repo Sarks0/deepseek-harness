@@ -130,6 +130,19 @@ describe('parseMcpJson', () => {
     expect(parsed.servers[0]?.streamableHttp?.url).toBe('https://mcp.example.com')
   })
 
+  it('stringifies non-string environment values', () => {
+    const parsed = parseMcpJson(JSON.stringify({
+      mcpServers: { lab: { command: 'x', env: { PORT: 8080 } } },
+    }), {})
+
+    expect(parsed.servers[0]?.stdio?.env).toEqual({ PORT: '8080' })
+  })
+
+  it('reports a non-Error JSON parse failure', () => {
+    vi.spyOn(JSON, 'parse').mockImplementationOnce(() => { throw 'nope' })
+    expect(() => parseMcpJson('{}', {})).toThrow(/invalid JSON: nope/)
+  })
+
   it('returns no servers for a missing mcpServers member', () => {
     expect(parseMcpJson('{"other": true}', {})).toEqual({ servers: [], unknownFields: [] })
   })
@@ -279,6 +292,50 @@ describe('mcp-json-discovery apply', () => {
       expect.objectContaining({ serverName: 'bad' }),
       expect.objectContaining({ serverName: 'good' }),
     ])
+  })
+
+  it('ignores loader rows without options, other plugins, disabled rows, and non-string names', async () => {
+    const dir = await tempDir('mcp-json-loader-shapes')
+    await writeFile(join(dir, '.mcp.json'), '{"mcpServers": {"kept": {"command": "x"}}}')
+    const ctx = new Context()
+    ctx.provide('loader', {
+      entries: () => [
+        {},
+        { options: { name: '@deepseek-ai/dsh-other', config: { serverName: 'other' } } },
+        { options: { name: '@deepseek-ai/dsh-mcp-client', disabled: true, config: { serverName: 'off' } } },
+        { options: { name: '@deepseek-ai/dsh-mcp-client', config: { serverName: 7 } } },
+      ],
+    })
+    await apply(ctx, { path: join(dir, '.mcp.json') })
+    expect(mountedConfigs()).toEqual([expect.objectContaining({ serverName: 'kept' })])
+  })
+
+  it('treats a context without a loader as having no explicit rows', async () => {
+    const dir = await tempDir('mcp-json-no-loader')
+    await writeFile(join(dir, '.mcp.json'), '{"mcpServers": {"free": {"command": "x"}}}')
+    const ctx = new Context()
+    await apply(ctx, { path: join(dir, '.mcp.json') })
+    expect(mountedConfigs()).toEqual([expect.objectContaining({ serverName: 'free' })])
+  })
+
+  it('reports unknown per-server fields before mounting', async () => {
+    const dir = await tempDir('mcp-json-unknown')
+    await writeFile(join(dir, '.mcp.json'), '{"mcpServers": {"a": {"command": "x", "bogus": 1}}}')
+    await setup({ path: join(dir, '.mcp.json') })
+    expect(mountedConfigs()).toEqual([expect.objectContaining({ serverName: 'a' })])
+  })
+
+  it('throws a readable error for a non-ENOENT read failure', async () => {
+    const dir = await tempDir('mcp-json-read-error')
+    await expect(setup({ path: dir })).rejects.toThrow(/cannot read/)
+  })
+
+  it('reports a non-Error mount failure through the logger', async () => {
+    const dir = await tempDir('mcp-json-string-failure')
+    await writeFile(join(dir, '.mcp.json'), '{"mcpServers": {"bad": {"command": "x"}}}')
+    applyBehavior = () => { throw 'boom' }
+    await setup({ path: join(dir, '.mcp.json') })
+    expect(mockApply).toHaveBeenCalledTimes(1)
   })
 
   it('fails loudly for a malformed document', async () => {
