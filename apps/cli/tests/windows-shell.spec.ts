@@ -107,34 +107,18 @@ describe('shipped agent presets gate both shell tools by platform', () => {
 
   const definitions = presetRows.filter(row => row.name === '@deepseek-ai/dsh-agent-preset').map(row => row.config as import('@deepseek-ai/dsh-agent-preset-registry').PresetDefinition)
 
-  it.each(['standard', 'ptc', 'cordis'])('preset %s gates its shell tool rows by platform', (preset) => {
+  function expectPersistentShell(preset: string): void {
     const entries: unknown = definitions.find(row => row.id === preset)!.plugins
     if (!Array.isArray(entries)) throw new TypeError(`preset ${preset} must parse to an entry array`)
-    for (const [id, win32] of [['tool-bash', true], ['tool-pwsh', false]] as const) {
-      const row = entries.find((entry): entry is Record<string, unknown> => (
-        typeof entry === 'object' && entry !== null && (entry as Record<string, unknown>).id === id
-      ))
-      if (row === undefined) throw new TypeError(`preset ${preset} must mount ${id}`)
-      expect(row.disabled).toMatchObject({ __jsExpr: expect.any(String) as string })
-      // A platform-scoped context pins both outcomes on every host.
-      const expression = (row.disabled as { __jsExpr: string }).__jsExpr
-      expect(Boolean(evaluate({ process: { platform: 'win32' } }, expression)), `${id} on win32`).toBe(win32)
-      expect(Boolean(evaluate({ process: { platform: 'linux' } }, expression)), `${id} on linux`).toBe(!win32)
-    }
-  })
-
-  it('minimal mounts no shell tool row and gates its persistent shell stack by platform', () => {
-    const entries: unknown = definitions.find(row => row.id === 'minimal')!.plugins
-    if (!Array.isArray(entries)) throw new TypeError('minimal preset must parse to an entry array')
     for (const id of ['tool-bash', 'tool-pwsh']) {
       expect(entries.some(entry => (
         typeof entry === 'object' && entry !== null && (entry as Record<string, unknown>).id === id
-      )), `${id} must be absent from minimal`).toBe(false)
+      )), `${id} must be absent from ${preset}`).toBe(false)
     }
     const group = entries.find((entry): entry is Record<string, unknown> => (
       typeof entry === 'object' && entry !== null && (entry as Record<string, unknown>).id === 'persistent-shell'
     ))
-    if (group === undefined) throw new TypeError('minimal preset must mount persistent-shell')
+    if (group === undefined) throw new TypeError(`${preset} must mount persistent-shell`)
     const rows = group.config as unknown[]
     if (!Array.isArray(rows)) throw new TypeError('persistent-shell must carry a row list')
     const byId = new Map(rows
@@ -152,5 +136,29 @@ describe('shipped agent presets gate both shell tools by platform', () => {
       expect(disabledOn(byId.get(id)!, 'linux'), `${id} on linux`).toBe(true)
     }
     expect(byId.get('terminal-pwsh')?.config).toMatchObject({ shellDialect: 'pwsh' })
+  }
+
+  it('standard mounts the persistent shell stack gated by platform', () => {
+    expectPersistentShell('standard')
+  })
+
+  it.each(['ptc', 'cordis'])('preset %s gates its shell tool rows by platform', (preset) => {
+    const entries: unknown = definitions.find(row => row.id === preset)!.plugins
+    if (!Array.isArray(entries)) throw new TypeError(`preset ${preset} must parse to an entry array`)
+    for (const [id, win32] of [['tool-bash', true], ['tool-pwsh', false]] as const) {
+      const row = entries.find((entry): entry is Record<string, unknown> => (
+        typeof entry === 'object' && entry !== null && (entry as Record<string, unknown>).id === id
+      ))
+      if (row === undefined) throw new TypeError(`preset ${preset} must mount ${id}`)
+      expect(row.disabled).toMatchObject({ __jsExpr: expect.any(String) as string })
+      // A platform-scoped context pins both outcomes on every host.
+      const expression = (row.disabled as { __jsExpr: string }).__jsExpr
+      expect(Boolean(evaluate({ process: { platform: 'win32' } }, expression)), `${id} on win32`).toBe(win32)
+      expect(Boolean(evaluate({ process: { platform: 'linux' } }, expression)), `${id} on linux`).toBe(!win32)
+    }
+  })
+
+  it('minimal mounts no shell tool row and gates its persistent shell stack by platform', () => {
+    expectPersistentShell('minimal')
   })
 })
