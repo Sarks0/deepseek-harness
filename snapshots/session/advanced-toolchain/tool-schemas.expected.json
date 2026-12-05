@@ -227,6 +227,31 @@
       }
     },
     {
+      "name": "job_input",
+      "description": "Write text to a running background job's stdin, when its producer started one — answer a password or certificate prompt, feed a REPL, or close the stream.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "job_id": {
+            "type": "string",
+            "description": "Job id returned by the tool that started the background work."
+          },
+          "text": {
+            "type": "string",
+            "description": "UTF-8 text to write. Append a newline (\\n) where the program expects Enter. May be empty when only closing the stream."
+          },
+          "close": {
+            "type": "boolean",
+            "description": "Close the job's stdin after writing. Defaults to false."
+          }
+        },
+        "required": [
+          "job_id",
+          "text"
+        ]
+      }
+    },
+    {
       "name": "job_kill",
       "description": "Request cancellation of a running background job.",
       "parameters": {
@@ -921,6 +946,31 @@
           },
           "required": [
             "pattern"
+          ]
+        }
+      },
+      {
+        "name": "job_input",
+        "description": "Write text to a running background job's stdin, when its producer started one — answer a password or certificate prompt, feed a REPL, or close the stream.",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "job_id": {
+              "type": "string",
+              "description": "Job id returned by the tool that started the background work."
+            },
+            "text": {
+              "type": "string",
+              "description": "UTF-8 text to write. Append a newline (\\n) where the program expects Enter. May be empty when only closing the stream."
+            },
+            "close": {
+              "type": "boolean",
+              "description": "Close the job's stdin after writing. Defaults to false."
+            }
+          },
+          "required": [
+            "job_id",
+            "text"
           ]
         }
       },

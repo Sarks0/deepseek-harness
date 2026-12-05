@@ -205,6 +205,15 @@ interface ToolArgsMap {
     /** One glob filter for which files to search (e.g. "*.ts", "*.{js,jsx}"). Not a list; negation is not supported. */
     include?: string;
   } & Record<string, JsonValue>;
+  /** Write text to a running background job's stdin, when its producer started one — answer a password or certificate prompt, feed a REPL, or close the stream. */
+  job_input: {
+    /** Job id returned by the tool that started the background work. */
+    job_id: string;
+    /** UTF-8 text to write. Append a newline (\n) where the program expects Enter. May be empty when only closing the stream. */
+    text: string;
+    /** Close the job's stdin after writing. Defaults to false. */
+    close?: boolean;
+  } & Record<string, JsonValue>;
   /** Request cancellation of a running background job. */
   job_kill: {
     /** Job id returned by the tool that started the background work. */
@@ -464,6 +473,19 @@ interface ToolOutputMap {
       lineNumber: number;
       line: string;
     }[];
+  };
+  job_input: {
+    written: number;
+    closed: boolean;
+    job: {
+      id: string;
+      kind: string;
+      label: string;
+      status: "running" | "stopping" | "completed" | "killed" | "failed";
+      detail?: string;
+      startedAt: number;
+      finishedAt?: number;
+    };
   };
   job_kill: {
     outcome: "cancellation-requested" | "already-finished";

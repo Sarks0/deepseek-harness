@@ -791,6 +791,27 @@ describe('normalizeSessionSnapshot', () => {
     ])
   })
 
+  it('tokenizes a skill-trigger digest that hashes rewritten user text', () => {
+    const raw = [
+      JSON.stringify({ type: 'session', id: '11111111-2222-3333-4444-555555555555', createdAt: 9 }),
+      JSON.stringify({
+        type: 'user/message',
+        data: {
+          role: 'user',
+          id: 'trigger-1',
+          content: [{ type: 'text', text: 'hello' }],
+          source: { kind: 'skill-trigger', form: 'reminder', names: ['office'], digest: 'deadbeef' },
+        },
+        surfaceOp: 'append',
+      }),
+      '',
+    ].join('\n')
+
+    const [normalized] = normalizeSessionSnapshots([raw], { sessionIds: [], cwd: '/unused' })
+    expect(normalized).toContain('"digest":"{{skill-trigger-digest}}"')
+    expect(normalized).not.toContain('deadbeef')
+  })
+
   it('rejects an empty snapshot before classifying its released format', () => {
     expect(() => normalizeSessionSnapshots(['\n'], { sessionIds: [], cwd: '/unused' }))
       .toThrow('session snapshot must start with a session header')

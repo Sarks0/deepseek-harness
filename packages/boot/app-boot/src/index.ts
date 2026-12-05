@@ -1317,8 +1317,13 @@ export async function boot(
   })
   // The sink rides the root fiber, so it outlives the startup audit and keeps
   // surfacing plugin logs for the tree's whole lifetime; the collector above
-  // is released with the diagnostics fiber once boot settles.
-  installConsoleLogSink(ctx.logger, process.env.DSH_LOG_LEVEL === 'info')
+  // is released with the diagnostics fiber once boot settles. Snapshot
+  // harnesses set DSH_SNAPSHOT and assert exact stderr, so their child trees
+  // stay quiet: the same plugin warning would otherwise record a machine
+  // path into the expected output.
+  if (process.env.DSH_SNAPSHOT === undefined) {
+    installConsoleLogSink(ctx.logger, process.env.DSH_LOG_LEVEL === 'info')
+  }
   // Two failure labels: `prepare` runs before any config-tree entry mounts,
   // so its failure is host setup, not the plugin tree.
   let stage = 'host preparation failed'

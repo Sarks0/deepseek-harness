@@ -482,6 +482,42 @@ export function normalizeSessionSnapshot(
  * @param options - separator and native-writer comparison controls; identity relationships are preserved.
  * @returns comparison-only Session records in input order; not persistence or fixture write-back input.
  */
+/** Comparison token standing in for a trigger digest derived from normalized user text. */
+const SKILL_TRIGGER_DIGEST_TOKEN = '{{skill-trigger-digest}}'
+
+/**
+ * Replace skill-trigger digests with one comparison token.
+ *
+ * A trigger digest hashes the claimed user text, which snapshot normalization
+ * rewrites (session ids, cwd). The digest is derived data, not a durable fact:
+ * the reminder text and matched names stay pinned, so comparison tokenizes the
+ * digest instead of letting unrelated rewrites change it.
+ * @param log - compact JSONL session log.
+ * @returns the log with every skill-trigger digest tokenized.
+ */
+function tokenizeSkillTriggerDigests(log: string): string {
+  return log.split('\n').map((line) => {
+    if (line.trim().length === 0) return line
+    const record = JSON.parse(line) as unknown
+    let changed = false
+    const visit = (value: unknown): void => {
+      if (Array.isArray(value)) {
+        for (const item of value) visit(item)
+        return
+      }
+      if (value === null || typeof value !== 'object') return
+      const object = value as Record<string, unknown>
+      if (object.kind === 'skill-trigger' && typeof object.digest === 'string') {
+        object.digest = SKILL_TRIGGER_DIGEST_TOKEN
+        changed = true
+      }
+      for (const child of Object.values(object)) visit(child)
+    }
+    visit(record)
+    return changed ? JSON.stringify(record) : line
+  }).join('\n')
+}
+
 export function normalizeSessionSnapshots(
   rawLogs: readonly string[],
   ctx: NormalizeContext,
@@ -494,7 +530,7 @@ export function normalizeSessionSnapshots(
     return normalizeSessionFormatMetadata(currentLog, nativeWriterOutput
       ? sessionHeaderVersion(log, 'source Session snapshot') : undefined)
   })
-  return redactSessionSnapshotIds(comparableLogs).map(log => projectSessionSnapshot(
+  return redactSessionSnapshotIds(comparableLogs).map(tokenizeSkillTriggerDigests).map(log => projectSessionSnapshot(
     scrubSessionSnapshot(normalizeSessionLog(
       log,
       { ...ctx, sessionIds: [] },
